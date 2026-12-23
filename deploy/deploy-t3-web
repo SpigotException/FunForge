@@ -16,7 +16,7 @@ fi
 previous=$(docker inspect -f '{{.Config.Image}}' t3-web 2>/dev/null || true)
 start() {
   docker rm -f t3-web >/dev/null 2>&1 || true
-  docker run -d --name t3-web --restart unless-stopped -p 8000:8000 \
+  docker run -d --name t3-web --restart unless-stopped --network web -p 127.0.0.1:8000:8000 \
     --memory 600m --cap-drop ALL --security-opt no-new-privileges \
     --log-opt max-size=10m --log-opt max-file=3 "$1" >/dev/null
 }

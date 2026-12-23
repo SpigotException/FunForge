@@ -1,0 +1,11 @@
+{
+	# Only TCP 443 is open, so do not advertise HTTP/3.
+	servers {
+		protocols h1 h2
+	}
+}
+
+funforge.duckdns.org {
+	encode zstd gzip
+	reverse_proxy t3-web:8000
+}
