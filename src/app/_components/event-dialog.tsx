@@ -154,7 +154,7 @@ function EventForm({
             id={`${id}-private-hint`}
             className="text-muted-foreground text-sm"
           >
-            Nur du, die hinzugefügten Leute und Admins sehen es.
+            Nur du und die hinzugefügten Leute sehen es.
           </p>
         </div>
         <Switch

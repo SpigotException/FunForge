@@ -60,21 +60,22 @@ async function toPhoto(
   return { id, width, height, size, url, thumbUrl, canDelete };
 }
 
-/** Condition for the events that a user may see. Every query needs it. */
+/**
+ * Condition for the events that a user may see. Every query needs it. Admins
+ * get no exception: they only see private events they were added to.
+ */
 export const visibleTo = (user: CurrentUser) =>
-  user.isAdmin
-    ? undefined
-    : or(
-        eq(event.isPrivate, false),
-        eq(event.createdBy, user.id),
-        inArray(
-          event.id,
-          db()
-            .select({ id: eventTag.eventId })
-            .from(eventTag)
-            .where(eq(eventTag.userId, user.id)),
-        ),
-      );
+  or(
+    eq(event.isPrivate, false),
+    eq(event.createdBy, user.id),
+    inArray(
+      event.id,
+      db()
+        .select({ id: eventTag.eventId })
+        .from(eventTag)
+        .where(eq(eventTag.userId, user.id)),
+    ),
+  );
 
 /** Private events look the same as missing ones to everybody else. */
 export async function findEvent(id: string, user: CurrentUser) {

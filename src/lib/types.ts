@@ -6,7 +6,7 @@ export const eventInput = z.object({
   date: z.string().date(),
   location: z.string().trim().max(80),
   description: z.string().trim().max(500),
-  /** Only for its creator, the people added to it and admins */
+  /** Only for its creator and the people added to it, not for admins */
   isPrivate: z.boolean(),
 });
 

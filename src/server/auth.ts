@@ -53,11 +53,14 @@ const createAuth = () =>
       }),
     ],
     // Nobody may act in another person's name, and accounts and passwords
-    // only exist at Zitadel
+    // only exist at Zitadel. With update-user an admin could give an account
+    // their own address and then sign in to it.
     disabledPaths: [
       "/admin/impersonate-user",
       "/admin/create-user",
       "/admin/set-user-password",
+      "/admin/update-user",
+      "/admin/list-user-sessions",
     ],
     // The default of 3 in 10 seconds would lock out friends on the same Wi-Fi.
     // Guessing passwords is only possible at Zitadel, which has its own limits.

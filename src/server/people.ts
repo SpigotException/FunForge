@@ -53,7 +53,7 @@ export const toPerson = async (row: {
   avatarUrl: await avatarUrl(row.id, row.avatar),
 });
 
-/** Condition for the people who may see an event, apart from admins */
+/** Condition for the people who may see an event */
 const membersOf = (parent: typeof event.$inferSelect) =>
   parent.isPrivate
     ? or(

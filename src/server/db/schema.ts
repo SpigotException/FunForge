@@ -94,7 +94,7 @@ export const event = pgTable("event", {
   date: date("date", { mode: "string" }).notNull(),
   location: text("location").notNull(),
   description: text("description").notNull(),
-  /** Only for its creator, the people marked on it and admins */
+  /** Only for its creator and the people marked on it, not for admins */
   isPrivate: boolean("is_private").notNull().default(false),
   /** Empty once the account is deleted. Then only admins can change it. */
   createdBy: text("created_by").references(() => user.id, {
