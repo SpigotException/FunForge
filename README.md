@@ -35,3 +35,5 @@ Every push to `main` is linted and built into a Docker image by GitHub Actions (
 - `deploy/setup-server.sh` prepares a new server once. `deploy/setup-https.sh` then sets up Caddy (`deploy/Caddyfile`).
 - The repository secret `DEPLOY_SSH_KEY` holds the private deploy key. That key can only run `deploy/deploy-t3-web`.
 - Logs: `sudo docker logs t3-web` on the server.
+- Events and images live in a private Cloudflare R2 bucket. The app reads its settings from `/etc/t3-web.env` on the server (format in `.env.example`, no quotes around values) and only shows a notice until they are set. Changes there take effect with the next deployment.
+- After changing `deploy/deploy-t3-web`, copy it to `/usr/local/bin/` on the server by hand.

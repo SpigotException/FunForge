@@ -14,11 +14,16 @@ if ! [[ $image =~ ^t3-web:[0-9a-f]{40}$ ]]; then
 fi
 
 previous=$(docker inspect -f '{{.Config.Image}}' t3-web 2>/dev/null || true)
+# Secrets for the app, see .env.example. Lines are KEY=value without quotes.
+env_file=/etc/t3-web.env
+env_args=()
+if [ -f "$env_file" ]; then env_args=(--env-file "$env_file"); fi
 start() {
   docker rm -f t3-web >/dev/null 2>&1 || true
   docker run -d --name t3-web --restart unless-stopped --network web -p 127.0.0.1:8000:8000 \
     --memory 600m --cap-drop ALL --security-opt no-new-privileges \
-    --log-opt max-size=10m --log-opt max-file=3 "$1" >/dev/null
+    --log-opt max-size=10m --log-opt max-file=3 \
+    ${env_args[@]+"${env_args[@]}"} "$1" >/dev/null
 }
 healthy() {
   for _ in $(seq 30); do
