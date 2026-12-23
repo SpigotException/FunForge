@@ -38,6 +38,4 @@ for _ in $(seq 60); do
 done
 [ -n "${ready:-}" ] || { echo "Postgres does not answer" >&2; exit 1; }
 
-install -d -m 700 /var/backups/funforge
-install -m 755 backup-db /etc/cron.daily/funforge-backup
 echo "Database is ready"

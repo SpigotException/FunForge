@@ -38,7 +38,6 @@ Every push to `main` is linted and built into a Docker image by GitHub Actions (
 - Users and events are in Postgres, which runs as the container `db` (`deploy/setup-db.sh`). Only the images are in a private Cloudflare R2 bucket.
 - The app reads its settings from `/etc/t3-web.env` on the server (format in `.env.example`, no quotes around values) and only shows a notice until they are set. Changes there take effect with the next deployment.
 - Database changes: edit `src/server/db/schema.ts`, run `bunx drizzle-kit generate` and commit the new file in `drizzle/`. The app applies it when it starts.
-- Backups of the database are made daily in `/var/backups/funforge` on the server (`deploy/backup-db`). They are not copied anywhere else.
 - After changing files in `deploy/`, install them on the server by hand.
 
 The first admin is set on the server, every further one on the page `/admin`:
