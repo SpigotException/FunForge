@@ -4,6 +4,8 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
+  smallint,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -24,6 +26,9 @@ export const user = pgTable("user", {
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: time("ban_expires"),
+  /** Profile picture, in R2 as avatars/<user>/<avatar> */
+  avatar: text("avatar"),
+  avatarSize: integer("avatar_size").notNull().default(0),
   createdAt,
   updatedAt,
 });
@@ -112,10 +117,65 @@ export const photo = pgTable(
     /** Bytes in R2 */
     size: integer("size").notNull(),
     thumbSize: integer("thumb_size").notNull(),
+    /** Also shown on the uploader's own page */
+    onPage: boolean("on_page").notNull().default(false),
     createdAt,
   },
   (table) => [
     index("photo_event_id").on(table.eventId, table.createdAt),
     index("photo_uploaded_by").on(table.uploadedBy),
+  ],
+);
+
+/** People who are marked as part of an event */
+export const eventTag = pgTable(
+  "event_tag",
+  {
+    eventId: text("event_id")
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    userId: userId(),
+    taggedBy: text("tagged_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt,
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.userId] }),
+    index("event_tag_user_id").on(table.userId),
+  ],
+);
+
+const photoId = () =>
+  text("photo_id")
+    .notNull()
+    .references(() => photo.id, { onDelete: "cascade" });
+
+export const comment = pgTable(
+  "comment",
+  {
+    id: text("id").primaryKey(),
+    photoId: photoId(),
+    userId: userId(),
+    text: text("text").notNull(),
+    createdAt,
+  },
+  (table) => [
+    index("comment_photo_id").on(table.photoId, table.createdAt),
+    index("comment_user_id").on(table.userId),
+  ],
+);
+
+export const reaction = pgTable(
+  "reaction",
+  {
+    photoId: photoId(),
+    userId: userId(),
+    /** 1 for a like, -1 for a dislike */
+    value: smallint("value").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.photoId, table.userId] }),
+    index("reaction_user_id").on(table.userId),
   ],
 );

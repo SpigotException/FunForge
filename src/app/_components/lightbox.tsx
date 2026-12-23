@@ -7,15 +7,16 @@ import {
   XIcon,
 } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { type Photo } from "~/lib/types";
+import { PhotoSocial } from "./photo-social";
 
 type Props = {
   photos: Photo[];
   currentId: string;
-  eventTitle: string;
+  title: string;
   onChange: (id: string) => void;
   onClose: () => void;
   /** Left out when the user may not delete the current photo */
@@ -31,7 +32,7 @@ export function Lightbox(props: Props) {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed inset-0 z-50 bg-black text-white outline-none"
+          className="fixed inset-0 z-50 flex flex-col bg-black text-white outline-none lg:flex-row"
         >
           <Viewer {...props} />
         </DialogPrimitive.Content>
@@ -46,12 +47,13 @@ const controlClass =
 function Viewer({
   photos,
   currentId,
-  eventTitle,
+  title,
   onChange,
   onClose,
   onDelete,
 }: Props) {
   const track = useRef<HTMLDivElement>(null);
+  const [showComments, setShowComments] = useState(false);
   const index = Math.max(
     0,
     photos.findIndex((photo) => photo.id === currentId),
@@ -94,6 +96,8 @@ function Viewer({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      // The arrows move the cursor while somebody writes a comment
+      if (event.target instanceof HTMLInputElement) return;
       event.preventDefault();
       go(event.key === "ArrowLeft" ? -1 : 1);
     };
@@ -104,87 +108,96 @@ function Viewer({
   return (
     <>
       <DialogPrimitive.Title className="sr-only">
-        Bilder von {eventTitle}
+        Bilder von {title}
       </DialogPrimitive.Title>
 
-      <div
-        ref={track}
-        className="flex h-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
-        onScroll={({ currentTarget }) => {
-          const next = Math.round(
-            currentTarget.scrollLeft / currentTarget.clientWidth,
-          );
-          const photo = photos[next];
-          if (photo && next !== indexRef.current) {
-            indexRef.current = next;
-            onChange(photo.id);
-          }
-        }}
-      >
-        {photos.map((photo, position) => (
-          <div
-            key={photo.id}
-            className="flex h-full w-full shrink-0 snap-center snap-always items-center justify-center"
-          >
-            {Math.abs(position - index) <= 1 && (
-              <Slide
-                photo={photo}
-                alt={`Bild ${position + 1} von ${photos.length}`}
-              />
-            )}
-          </div>
-        ))}
-      </div>
+      <div className="relative min-h-0 min-w-0 flex-1">
+        <div
+          ref={track}
+          className="flex h-full snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
+          onScroll={({ currentTarget }) => {
+            const next = Math.round(
+              currentTarget.scrollLeft / currentTarget.clientWidth,
+            );
+            const photo = photos[next];
+            if (photo && next !== indexRef.current) {
+              indexRef.current = next;
+              onChange(photo.id);
+            }
+          }}
+        >
+          {photos.map((photo, position) => (
+            <div
+              key={photo.id}
+              className="flex h-full w-full shrink-0 snap-center snap-always items-center justify-center"
+            >
+              {Math.abs(position - index) <= 1 && (
+                <Slide
+                  photo={photo}
+                  alt={`Bild ${position + 1} von ${photos.length}`}
+                />
+              )}
+            </div>
+          ))}
+        </div>
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
-        <Button
-          variant="ghost"
-          className={controlClass}
-          onClick={onClose}
-          aria-label="Schließen"
-        >
-          <XIcon className="size-5" />
-        </Button>
-        <span
-          aria-live="polite"
-          className="rounded-full bg-black/50 px-3 py-1 text-sm tabular-nums"
-        >
-          {index + 1} / {photos.length}
-        </span>
-        {onDelete ? (
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
           <Button
             variant="ghost"
             className={controlClass}
-            onClick={onDelete}
-            aria-label="Bild löschen"
+            onClick={onClose}
+            aria-label="Schließen"
           >
-            <Trash2Icon className="size-5" />
+            <XIcon className="size-5" />
           </Button>
-        ) : (
-          <span className="size-11" />
+          <span
+            aria-live="polite"
+            className="rounded-full bg-black/50 px-3 py-1 text-sm tabular-nums"
+          >
+            {index + 1} / {photos.length}
+          </span>
+          {onDelete ? (
+            <Button
+              variant="ghost"
+              className={controlClass}
+              onClick={onDelete}
+              aria-label="Bild löschen"
+            >
+              <Trash2Icon className="size-5" />
+            </Button>
+          ) : (
+            <span className="size-11" />
+          )}
+        </div>
+
+        {index > 0 && (
+          <Button
+            variant="ghost"
+            className={`${controlClass} absolute top-1/2 left-3 hidden -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 sm:inline-flex`}
+            onClick={() => go(-1)}
+            aria-label="Vorheriges Bild"
+          >
+            <ChevronLeftIcon className="size-6" />
+          </Button>
+        )}
+        {index < photos.length - 1 && (
+          <Button
+            variant="ghost"
+            className={`${controlClass} absolute top-1/2 right-3 hidden -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 sm:inline-flex`}
+            onClick={() => go(1)}
+            aria-label="Nächstes Bild"
+          >
+            <ChevronRightIcon className="size-6" />
+          </Button>
         )}
       </div>
 
-      {index > 0 && (
-        <Button
-          variant="ghost"
-          className={`${controlClass} absolute top-1/2 left-3 hidden -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 sm:inline-flex`}
-          onClick={() => go(-1)}
-          aria-label="Vorheriges Bild"
-        >
-          <ChevronLeftIcon className="size-6" />
-        </Button>
-      )}
-      {index < photos.length - 1 && (
-        <Button
-          variant="ghost"
-          className={`${controlClass} absolute top-1/2 right-3 hidden -translate-y-1/2 active:not-aria-[haspopup]:-translate-y-1/2 sm:inline-flex`}
-          onClick={() => go(1)}
-          aria-label="Nächstes Bild"
-        >
-          <ChevronRightIcon className="size-6" />
-        </Button>
-      )}
+      <PhotoSocial
+        key={currentId}
+        photoId={currentId}
+        open={showComments}
+        onToggle={() => setShowComments((value) => !value)}
+      />
     </>
   );
 }

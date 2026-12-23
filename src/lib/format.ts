@@ -23,6 +23,10 @@ export function today() {
   ].join("-");
 }
 
+/** Day and time of a comment */
+export const formatTime = (date: Date) =>
+  date.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+
 export function formatBytes(bytes: number) {
   const format = (value: number) =>
     value.toLocaleString("de-DE", { maximumFractionDigits: 1 });

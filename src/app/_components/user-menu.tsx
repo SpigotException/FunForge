@@ -1,10 +1,9 @@
 "use client";
 
-import { LogOutIcon, UsersIcon } from "lucide-react";
+import { LogOutIcon, UserIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import {
   DropdownMenu,
@@ -15,8 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { authClient } from "~/lib/auth-client";
-import { initials } from "~/lib/format";
 import { type CurrentUser } from "~/server/auth";
+import { PersonAvatar } from "./person-avatar";
 
 export function UserMenu({ user }: { user: CurrentUser }) {
   const signOut = async () => {
@@ -37,11 +36,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           className="size-11 rounded-full p-0"
           aria-label="Dein Konto"
         >
-          <Avatar className="size-9">
-            <AvatarFallback className="text-foreground font-medium">
-              {initials(user.name)}
-            </AvatarFallback>
-          </Avatar>
+          <PersonAvatar person={user} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
@@ -52,6 +47,11 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           <span className="block truncate font-normal">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="h-10">
+          <Link href={`/u/${user.id}`}>
+            <UserIcon /> Meine Seite
+          </Link>
+        </DropdownMenuItem>
         {user.isAdmin && (
           <DropdownMenuItem asChild className="h-10">
             <Link href="/admin">

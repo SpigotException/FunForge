@@ -8,6 +8,26 @@ export const eventInput = z.object({
   description: z.string().trim().max(500),
 });
 
+/** What other users may see of an account, so never the email address */
+export type Person = { id: string; name: string; avatarUrl: string | null };
+
+export const commentText = z.string().trim().min(1).max(500);
+
+/** Likes and comments of a photo, loaded when it is opened */
+export type PhotoDetails = {
+  likes: number;
+  dislikes: number;
+  /** The user's own reaction, 0 for none */
+  mine: number;
+  comments: {
+    id: string;
+    text: string;
+    createdAt: Date;
+    author: Person;
+    canDelete: boolean;
+  }[];
+};
+
 export type EventInput = z.infer<typeof eventInput>;
 
 export type EventItem = EventInput & {

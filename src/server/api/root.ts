@@ -1,5 +1,7 @@
 import { adminRouter } from "~/server/api/routers/admin";
 import { eventRouter } from "~/server/api/routers/event";
+import { peopleRouter } from "~/server/api/routers/people";
+import { photoRouter } from "~/server/api/routers/photo";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 
 /**
@@ -10,6 +12,8 @@ import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 export const appRouter = createTRPCRouter({
   admin: adminRouter,
   event: eventRouter,
+  people: peopleRouter,
+  photo: photoRouter,
 });
 
 // export type definition of API

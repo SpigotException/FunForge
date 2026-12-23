@@ -14,13 +14,14 @@ class UploadError extends Error {
   }
 }
 
-async function send(eventId: string, file: File) {
+async function send(eventId: string, file: File, onPage: boolean) {
   const { full, thumb, width, height } = await compressImage(file);
   const form = new FormData();
   form.set("full", full);
   form.set("thumb", thumb);
   form.set("width", String(width));
   form.set("height", String(height));
+  form.set("onPage", String(onPage));
   const response = await fetch(`/api/events/${eventId}/photos`, {
     method: "POST",
     body: form,
@@ -35,7 +36,7 @@ export function usePhotoUpload(eventId: string) {
   const utils = api.useUtils();
   const [progress, setProgress] = useState<{ done: number; total: number }>();
 
-  async function upload(files: File[]) {
+  async function upload(files: File[], onPage: boolean) {
     if (progress || files.length === 0) return;
 
     let before = 0;
@@ -48,7 +49,7 @@ export function usePhotoUpload(eventId: string) {
     for (const [index, file] of files.entries()) {
       setProgress({ done: index, total: files.length });
       try {
-        const photo = await send(eventId, file);
+        const photo = await send(eventId, file, onPage);
         before += file.size;
         after += photo.size;
         saved++;
@@ -67,6 +68,7 @@ export function usePhotoUpload(eventId: string) {
 
     setProgress(undefined);
     void utils.event.list.invalidate();
+    if (onPage) void utils.people.profile.invalidate();
 
     if (saved > 0) {
       toast.success(`${formatPhotoCount(saved)} hinzugefügt`, {

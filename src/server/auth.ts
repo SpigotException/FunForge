@@ -8,6 +8,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { env } from "~/env";
 import { db } from "./db";
 import * as schema from "./db/schema";
+import { avatarUrl, deleteAvatarFile } from "./people";
 
 const createAuth = () =>
   betterAuth({
@@ -15,6 +16,21 @@ const createAuth = () =>
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db(), { provider: "pg", schema }),
+    user: {
+      additionalFields: {
+        // Only the server sets it, see setAvatar
+        avatar: { type: "string", required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      user: {
+        delete: {
+          after: async ({ id, avatar }) => {
+            if (typeof avatar === "string") await deleteAvatarFile(id, avatar);
+          },
+        },
+      },
+    },
     session: { expiresIn: 60 * 60 * 24 * 60 },
     plugins: [
       admin(),
@@ -74,6 +90,7 @@ export type CurrentUser = {
   name: string;
   email: string;
   isAdmin: boolean;
+  avatarUrl: string | null;
 };
 
 export async function getCurrentUser(
@@ -82,6 +99,12 @@ export async function getCurrentUser(
   if (!isConfigured()) return null;
   const session = await getAuth().api.getSession({ headers });
   if (!session) return null;
-  const { id, name, email, role } = session.user;
-  return { id, name, email, isAdmin: role === "admin" };
+  const { id, name, email, role, avatar } = session.user;
+  return {
+    id,
+    name,
+    email,
+    isAdmin: role === "admin",
+    avatarUrl: await avatarUrl(id, avatar),
+  };
 }

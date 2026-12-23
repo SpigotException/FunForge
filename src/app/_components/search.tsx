@@ -1,0 +1,142 @@
+"use client";
+
+import { CalendarIcon, SearchIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useState } from "react";
+
+import { Button } from "~/components/ui/button";
+import {
+  Command,
+  CommandDialog,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "~/components/ui/command";
+import { formatDay } from "~/lib/format";
+import { PersonAvatar } from "./person-avatar";
+import { useSearch } from "./use-search";
+
+const OpenSearch = createContext<() => void>(() => undefined);
+
+/** Search for people and events, on every page with Cmd+K or Ctrl+K */
+export function SearchProvider({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() !== "k" ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setOpen((value) => !value);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <OpenSearch value={() => setOpen(true)}>
+      {children}
+      <CommandDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Suche"
+        description="Nutzer und Events suchen"
+      >
+        <Results onDone={() => setOpen(false)} />
+      </CommandDialog>
+    </OpenSearch>
+  );
+}
+
+export function SearchButton() {
+  const open = useContext(OpenSearch);
+  return (
+    <Button
+      variant="ghost"
+      className="size-11"
+      onClick={open}
+      aria-label="Suchen"
+      title="Suchen (Cmd/Strg + K)"
+    >
+      <SearchIcon className="size-5" />
+    </Button>
+  );
+}
+
+function Results({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const { text, setText, result } = useSearch(true);
+  const { people = [], events = [] } = result.data ?? {};
+  const go = (path: string) => {
+    onDone();
+    router.push(path);
+  };
+
+  return (
+    <Command shouldFilter={false} loop>
+      <CommandInput
+        value={text}
+        onValueChange={setText}
+        placeholder="Nutzer oder Events suchen"
+      />
+      <CommandList>
+        {result.isError && <Hint>Die Suche hat nicht geklappt.</Hint>}
+        {result.isSuccess && people.length + events.length === 0 && (
+          <Hint>Nichts gefunden.</Hint>
+        )}
+        {people.length > 0 && (
+          <CommandGroup heading="Nutzer">
+            {people.map((person) => (
+              <CommandItem
+                key={person.id}
+                value={`person-${person.id}`}
+                onSelect={() => go(`/u/${person.id}`)}
+              >
+                <PersonAvatar person={person} />
+                <span className="truncate font-medium">{person.name}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+        {events.length > 0 && (
+          <CommandGroup heading="Events">
+            {events.map((event) => (
+              <CommandItem
+                key={event.id}
+                value={`event-${event.id}`}
+                onSelect={() => go(`/events/${event.id}`)}
+              >
+                <span className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                  <CalendarIcon className="size-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    {event.title}
+                  </span>
+                  <span className="text-muted-foreground block truncate text-sm">
+                    {[formatDay(event.date), event.location]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+      </CommandList>
+    </Command>
+  );
+}
+
+const Hint = ({ children }: { children: React.ReactNode }) => (
+  <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+    {children}
+  </p>
+);

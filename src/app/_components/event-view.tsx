@@ -10,7 +10,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -27,10 +27,11 @@ import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
 import { EventDialog } from "./event-dialog";
-import { Lightbox } from "./lightbox";
+import { EventPeople } from "./event-people";
+import { PhotoGrid } from "./photo-grid";
+import { SearchButton } from "./search";
+import { UploadDialog } from "./upload-dialog";
 import { usePhotoUpload } from "./use-photo-upload";
-
-const PHOTO_PARAM = "bild";
 
 export function EventView({ id }: { id: string }) {
   const router = useRouter();
@@ -38,46 +39,13 @@ export function EventView({ id }: { id: string }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   const [deletingEvent, setDeletingEvent] = useState(false);
-  const [deletingPhoto, setDeletingPhoto] = useState(false);
+  const [picked, setPicked] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const { progress, upload } = usePhotoUpload(id);
 
   const event = api.event.get.useQuery({ id });
   const photosQuery = api.event.photos.useQuery({ id });
   const photos = photosQuery.data ?? [];
-
-  // The open image lives in the URL so that the phone's back button closes it
-  const openedHere = useRef(false);
-  const currentId = useSearchParams().get(PHOTO_PARAM);
-  const current = photos.find((photo) => photo.id === currentId);
-  const openPhoto = (photoId: string) => {
-    openedHere.current = true;
-    window.history.pushState(null, "", `?${PHOTO_PARAM}=${photoId}`);
-  };
-  const showPhoto = (photoId: string) =>
-    window.history.replaceState(null, "", `?${PHOTO_PARAM}=${photoId}`);
-  const closePhoto = () => {
-    if (openedHere.current) {
-      openedHere.current = false;
-      window.history.back();
-    } else {
-      window.history.replaceState(null, "", window.location.pathname);
-    }
-  };
-
-  const deletePhoto = api.event.deletePhoto.useMutation({
-    onSuccess: (_, deleted) => {
-      const position = photos.findIndex((photo) => photo.id === deleted.id);
-      const neighbour = photos[position + 1] ?? photos[position - 1];
-      if (neighbour) showPhoto(neighbour.id);
-      else closePhoto();
-      utils.event.photos.setData({ id }, (list) =>
-        list?.filter((photo) => photo.id !== deleted.id),
-      );
-      void utils.event.list.invalidate();
-    },
-    onError: () => toast.error("Das Bild konnte nicht gelöscht werden."),
-  });
 
   const deleteEvent = api.event.delete.useMutation({
     onSuccess: () => {
@@ -127,6 +95,9 @@ export function EventView({ id }: { id: string }) {
   }
 
   const pickFiles = () => fileInput.current?.click();
+  const pick = (files: File[]) => {
+    if (!progress) setPicked(files);
+  };
 
   return (
     <div
@@ -144,7 +115,7 @@ export function EventView({ id }: { id: string }) {
       onDrop={(drop) => {
         drop.preventDefault();
         setDragging(false);
-        void upload(Array.from(drop.dataTransfer.files));
+        pick(Array.from(drop.dataTransfer.files));
       }}
     >
       <div className="mx-auto max-w-4xl pb-32 sm:px-6 sm:pb-16">
@@ -154,34 +125,37 @@ export function EventView({ id }: { id: string }) {
               <ArrowLeftIcon /> Events
             </Link>
           </Button>
-          {event.data.canEdit && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className="size-11"
-                  aria-label="Event verwalten"
-                >
-                  <EllipsisIcon className="size-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem
-                  className="h-10"
-                  onSelect={() => setEditing(true)}
-                >
-                  <PencilIcon /> Bearbeiten
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="h-10"
-                  variant="destructive"
-                  onSelect={() => setDeletingEvent(true)}
-                >
-                  <Trash2Icon /> Event löschen
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <div className="flex items-center gap-1">
+            <SearchButton />
+            {event.data.canEdit && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="size-11"
+                    aria-label="Event verwalten"
+                  >
+                    <EllipsisIcon className="size-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    className="h-10"
+                    onSelect={() => setEditing(true)}
+                  >
+                    <PencilIcon /> Bearbeiten
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="h-10"
+                    variant="destructive"
+                    onSelect={() => setDeletingEvent(true)}
+                  >
+                    <Trash2Icon /> Event löschen
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </header>
 
         <main>
@@ -207,6 +181,7 @@ export function EventView({ id }: { id: string }) {
                   {event.data.description}
                 </p>
               )}
+              <EventPeople eventId={id} />
             </div>
             <Button
               className="hidden h-11 px-5 sm:inline-flex"
@@ -237,26 +212,15 @@ export function EventView({ id }: { id: string }) {
               <p className="text-muted-foreground px-4 pb-3 text-sm sm:px-0">
                 {formatPhotoCount(photos.length)}
               </p>
-              <ul className="grid grid-cols-3 gap-0.5 sm:gap-1">
-                {photos.map((photo, index) => (
-                  <li key={photo.id}>
-                    <button
-                      type="button"
-                      onClick={() => openPhoto(photo.id)}
-                      aria-label={`Bild ${index + 1} groß ansehen`}
-                      className="bg-muted focus-visible:outline-ring block aspect-square w-full focus-visible:outline-3 focus-visible:-outline-offset-3"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={photo.thumbUrl}
-                        loading="lazy"
-                        alt=""
-                        className="size-full object-cover transition-opacity hover:opacity-85"
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <PhotoGrid
+                photos={photos}
+                title={event.data.title}
+                onDeleted={(photoId) =>
+                  utils.event.photos.setData({ id }, (list) =>
+                    list?.filter((photo) => photo.id !== photoId),
+                  )
+                }
+              />
             </>
           )}
         </main>
@@ -286,7 +250,7 @@ export function EventView({ id }: { id: string }) {
           const files = Array.from(currentTarget.files ?? []);
           // Lets the same file be picked again
           currentTarget.value = "";
-          void upload(files);
+          pick(files);
         }}
       />
 
@@ -299,19 +263,14 @@ export function EventView({ id }: { id: string }) {
         Bilder hier ablegen
       </div>
 
-      {current && (
-        <Lightbox
-          photos={photos}
-          currentId={current.id}
-          eventTitle={event.data.title}
-          onChange={showPhoto}
-          onClose={closePhoto}
-          onDelete={
-            current.canDelete ? () => setDeletingPhoto(true) : undefined
-          }
-        />
-      )}
-
+      <UploadDialog
+        count={picked.length}
+        onCancel={() => setPicked([])}
+        onChoose={(onPage) => {
+          setPicked([]);
+          void upload(picked, onPage);
+        }}
+      />
       <EventDialog
         open={editing}
         onOpenChange={setEditing}
@@ -328,14 +287,6 @@ export function EventView({ id }: { id: string }) {
         }
         action="Event löschen"
         onConfirm={() => deleteEvent.mutate({ id })}
-      />
-      <ConfirmDelete
-        open={deletingPhoto && !!current}
-        onOpenChange={setDeletingPhoto}
-        title="Bild löschen?"
-        description="Das Bild wird endgültig aus diesem Event gelöscht."
-        action="Bild löschen"
-        onConfirm={() => current && deletePhoto.mutate({ id: current.id })}
       />
     </div>
   );

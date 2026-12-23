@@ -13,7 +13,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
@@ -35,10 +34,11 @@ import {
   TableRow,
 } from "~/components/ui/table";
 import { authClient, authMessage } from "~/lib/auth-client";
-import { formatBytes, formatPhotoCount, initials } from "~/lib/format";
+import { formatBytes, formatPhotoCount } from "~/lib/format";
 import { type CurrentUser } from "~/server/auth";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
+import { PersonAvatar } from "./person-avatar";
 import { UserMenu } from "./user-menu";
 
 type User = RouterOutputs["admin"]["overview"]["users"][number];
@@ -224,7 +224,7 @@ export function UserAdmin({ user: me }: { user: CurrentUser }) {
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(undefined)}
         title="Konto löschen?"
-        description={`Das Konto von ${deleting?.name} wird hier gelöscht, bei Zitadel bleibt es bestehen. Events und Bilder bleiben erhalten. Wer nicht mehr reinkommen soll, muss gesperrt werden.`}
+        description={`Das Konto von ${deleting?.name} wird hier gelöscht, bei Zitadel bleibt es bestehen. Events und Bilder bleiben erhalten, Kommentare, Likes und Markierungen nicht. Wer nicht mehr reinkommen soll, muss gesperrt werden.`}
         action="Konto löschen"
         onConfirm={() => {
           const user = deleting;
@@ -247,14 +247,15 @@ const eventCount = ({ eventCount: count }: User) =>
 function Identity({ user }: { user: User }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar className="size-10">
-        <AvatarFallback className="text-foreground font-medium">
-          {initials(user.name)}
-        </AvatarFallback>
-      </Avatar>
+      <PersonAvatar person={user} className="size-10" />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate font-medium">{user.name}</span>
+          <Link
+            href={`/u/${user.id}`}
+            className="truncate font-medium hover:underline"
+          >
+            {user.name}
+          </Link>
           {user.isAdmin && <Badge>Admin</Badge>}
           {user.isBanned && <Badge variant="destructive">Gesperrt</Badge>}
         </div>

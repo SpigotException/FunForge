@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, type SQL, sql } from "drizzle-orm";
 
 import {
   type EventInput,
@@ -12,7 +12,7 @@ import {
 } from "~/lib/types";
 import { type CurrentUser } from "./auth";
 import { db } from "./db";
-import { event, photo } from "./db/schema";
+import { event, photo, user as userTable } from "./db/schema";
 import { deleteObjects, putObject, signedUrl } from "./r2";
 
 /** R2 is free up to 10 GB */
@@ -23,12 +23,17 @@ export class StorageFullError extends Error {}
 export class NotFoundError extends Error {}
 export class ForbiddenError extends Error {}
 
-const newId = () => randomBytes(12).toString("hex");
+export const newId = () => randomBytes(12).toString("hex");
 const photoKey = (eventId: string, id: string) => `photos/${eventId}/${id}`;
 const thumbKey = (eventId: string, id: string) => `thumbs/${eventId}/${id}`;
 
 const canEdit = (row: typeof event.$inferSelect, user: CurrentUser) =>
   user.isAdmin || row.createdBy === user.id;
+
+const canDeletePhoto = (
+  row: { photo: typeof photo.$inferSelect; event: typeof event.$inferSelect },
+  user: CurrentUser,
+) => canEdit(row.event, user) || row.photo.uploadedBy === user.id;
 
 const toEvent = (
   row: typeof event.$inferSelect,
@@ -59,7 +64,7 @@ async function findEvent(id: string) {
   return row;
 }
 
-async function editableEvent(id: string, user: CurrentUser) {
+export async function findEditableEvent(id: string, user: CurrentUser) {
   const row = await findEvent(id);
   if (!row) throw new NotFoundError();
   if (!canEdit(row, user)) throw new ForbiddenError();
@@ -71,7 +76,7 @@ export async function getEvent(id: string, user: CurrentUser) {
   return row ? toEvent(row, user) : null;
 }
 
-export async function listEvents(): Promise<EventSummary[]> {
+export async function listEvents(where?: SQL): Promise<EventSummary[]> {
   const ranked = db()
     .select({
       id: photo.id,
@@ -83,7 +88,11 @@ export async function listEvents(): Promise<EventSummary[]> {
     .from(photo)
     .as("ranked");
   const [events, counts, covers] = await Promise.all([
-    db().select().from(event).orderBy(desc(event.date), desc(event.createdAt)),
+    db()
+      .select()
+      .from(event)
+      .where(where)
+      .orderBy(desc(event.date), desc(event.createdAt)),
     db()
       .select({ eventId: photo.eventId, count: count() })
       .from(photo)
@@ -127,7 +136,7 @@ export async function updateEvent(
   input: EventInput,
   user: CurrentUser,
 ) {
-  await editableEvent(id, user);
+  await findEditableEvent(id, user);
   const [row] = await db()
     .update(event)
     .set(input)
@@ -138,7 +147,7 @@ export async function updateEvent(
 }
 
 export async function deleteEvent(id: string, user: CurrentUser) {
-  await editableEvent(id, user);
+  await findEditableEvent(id, user);
   const photos = await db()
     .select({ id: photo.id })
     .from(photo)
@@ -150,28 +159,56 @@ export async function deleteEvent(id: string, user: CurrentUser) {
   await db().delete(event).where(eq(event.id, id));
 }
 
-export async function listPhotos(eventId: string, user: CurrentUser) {
-  const parent = await findEvent(eventId);
-  if (!parent) return [];
+async function photosWhere(where: SQL | undefined, user: CurrentUser) {
   const rows = await db()
     .select()
     .from(photo)
-    .where(eq(photo.eventId, eventId))
+    .innerJoin(event, eq(photo.eventId, event.id))
+    .where(where)
     .orderBy(desc(photo.createdAt), desc(photo.id));
   return Promise.all(
-    rows.map((row) =>
-      toPhoto(row, canEdit(parent, user) || row.uploadedBy === user.id),
-    ),
+    rows.map((row) => toPhoto(row.photo, canDeletePhoto(row, user))),
   );
 }
 
-export async function usedStorage() {
+export const listPhotos = (eventId: string, user: CurrentUser) =>
+  photosWhere(eq(photo.eventId, eventId), user);
+
+/** Photos that somebody chose to show on their own page */
+export const listPagePhotos = (userId: string, user: CurrentUser) =>
+  photosWhere(and(eq(photo.uploadedBy, userId), eq(photo.onPage, true)), user);
+
+/** Loads a photo together with what the user may do with it. */
+export async function findPhoto(id: string, user: CurrentUser) {
   const [row] = await db()
-    .select({
-      bytes: sql<string>`coalesce(sum(${photo.size}::bigint + ${photo.thumbSize}), 0)`,
-    })
-    .from(photo);
-  return Number(row?.bytes);
+    .select()
+    .from(photo)
+    .innerJoin(event, eq(photo.eventId, event.id))
+    .where(eq(photo.id, id));
+  if (!row) throw new NotFoundError();
+  return { ...row, canDelete: canDeletePhoto(row, user) };
+}
+
+export async function usedStorage() {
+  const [[photos], [avatars]] = await Promise.all([
+    db()
+      .select({
+        bytes: sql<string>`coalesce(sum(${photo.size}::bigint + ${photo.thumbSize}), 0)`,
+      })
+      .from(photo),
+    db()
+      .select({
+        bytes: sql<string>`coalesce(sum(${userTable.avatarSize}), 0)`,
+      })
+      .from(userTable),
+  ]);
+  return Number(photos?.bytes) + Number(avatars?.bytes);
+}
+
+export async function requireStorage(bytes: number) {
+  if ((await usedStorage()) + bytes > STORAGE_LIMIT) {
+    throw new StorageFullError();
+  }
 }
 
 export async function addPhoto(
@@ -179,19 +216,18 @@ export async function addPhoto(
   upload: {
     width: number;
     height: number;
+    onPage: boolean;
     full: { data: ArrayBuffer; type: string };
     thumb: { data: ArrayBuffer; type: string };
   },
   user: CurrentUser,
 ) {
-  const { full, thumb, width, height } = upload;
+  const { full, thumb, width, height, onPage } = upload;
   const size = full.data.byteLength;
   const thumbSize = thumb.data.byteLength;
 
   if (!(await findEvent(eventId))) throw new NotFoundError();
-  if ((await usedStorage()) + size + thumbSize > STORAGE_LIMIT) {
-    throw new StorageFullError();
-  }
+  await requireStorage(size + thumbSize);
 
   const id = newId();
   const keys = [photoKey(eventId, id), thumbKey(eventId, id)] as const;
@@ -208,6 +244,7 @@ export async function addPhoto(
         height,
         size,
         thumbSize,
+        onPage,
       })
       .returning();
     return await toPhoto(row!, true);
@@ -219,18 +256,8 @@ export async function addPhoto(
 }
 
 export async function deletePhoto(id: string, user: CurrentUser) {
-  const [row] = await db()
-    .select()
-    .from(photo)
-    .innerJoin(event, eq(photo.eventId, event.id))
-    .where(eq(photo.id, id));
-  if (!row) return;
-  if (!canEdit(row.event, user) && row.photo.uploadedBy !== user.id) {
-    throw new ForbiddenError();
-  }
-  await deleteObjects([
-    thumbKey(row.photo.eventId, id),
-    photoKey(row.photo.eventId, id),
-  ]);
+  const { photo: row, canDelete } = await findPhoto(id, user);
+  if (!canDelete) throw new ForbiddenError();
+  await deleteObjects([thumbKey(row.eventId, id), photoKey(row.eventId, id)]);
   await db().delete(photo).where(eq(photo.id, id));
 }

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 
 import { type CurrentUser, getCurrentUser, isConfigured } from "~/server/auth";
 import { AuthCard } from "./auth-card";
+import { SearchProvider } from "./search";
 
 /** Shows its children to signed-in users and the sign-in form to others. */
 export async function Gate({
@@ -10,7 +11,7 @@ export async function Gate({
   children: (user: CurrentUser) => React.ReactNode;
 }) {
   const user = await getCurrentUser(await headers());
-  if (user) return children(user);
+  if (user) return <SearchProvider>{children(user)}</SearchProvider>;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-4 py-12">
