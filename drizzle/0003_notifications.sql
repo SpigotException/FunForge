@@ -1,0 +1,2 @@
+ALTER TABLE "reaction" ADD COLUMN "created_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+ALTER TABLE "user" ADD COLUMN "notifications_seen_at" timestamp with time zone DEFAULT now() NOT NULL;

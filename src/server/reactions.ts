@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, ne } from "drizzle-orm";
 
 import { type PhotoDetails } from "~/lib/types";
 import { type CurrentUser } from "./auth";
@@ -74,7 +74,9 @@ export async function react(
       .values({ photoId, userId: viewer.id, value })
       .onConflictDoUpdate({
         target: [reaction.photoId, reaction.userId],
-        set: { value },
+        set: { value, createdAt: new Date() },
+        // Liking again what is already liked is not news
+        setWhere: ne(reaction.value, value),
       });
   }
 }

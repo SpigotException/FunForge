@@ -35,6 +35,24 @@ export type PhotoDetails = {
   }[];
 };
 
+export type Notification = {
+  id: string;
+  type: "comment" | "like" | "photoTag" | "eventTag";
+  createdAt: Date;
+  isNew: boolean;
+  /** Empty for likes and when the account is deleted */
+  actor: Person | null;
+  /** The comment */
+  text: string | null;
+  /** Number of likes by others */
+  likes: number;
+  eventId: string;
+  eventTitle: string;
+  isPrivate: boolean;
+  photoId: string | null;
+  thumbUrl: string | null;
+};
+
 export type EventInput = z.infer<typeof eventInput>;
 
 export type EventItem = EventInput & {

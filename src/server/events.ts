@@ -30,6 +30,9 @@ const thumbKey = (eventId: string, id: string) => `thumbs/${eventId}/${id}`;
 export const canEdit = (row: typeof event.$inferSelect, user: CurrentUser) =>
   user.isAdmin || row.createdBy === user.id;
 
+export const photoThumbUrl = (eventId: string, id: string) =>
+  signedUrl(thumbKey(eventId, id));
+
 const canDeletePhoto = (
   row: { photo: typeof photo.$inferSelect; event: typeof event.$inferSelect },
   user: CurrentUser,

@@ -10,6 +10,7 @@ import { type CurrentUser } from "~/server/auth";
 import { api } from "~/trpc/react";
 import { EventCard } from "./event-card";
 import { EventDialog } from "./event-dialog";
+import { NotificationBell } from "./notifications";
 import { SearchButton } from "./search";
 import { UserMenu } from "./user-menu";
 
@@ -27,6 +28,7 @@ export function EventList({ user }: { user: CurrentUser }) {
         </span>
         <div className="flex items-center gap-1">
           <SearchButton />
+          <NotificationBell />
           <Button
             className="mx-2 hidden h-10 px-4 sm:inline-flex"
             onClick={() => setCreating(true)}

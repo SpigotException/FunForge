@@ -29,6 +29,8 @@ export const user = pgTable("user", {
   /** Profile picture, in R2 as avatars/<user>/<avatar> */
   avatar: text("avatar"),
   avatarSize: integer("avatar_size").notNull().default(0),
+  /** Notifications after this are new */
+  notificationsSeenAt: time("notifications_seen_at").notNull().defaultNow(),
   createdAt,
   updatedAt,
 });
@@ -192,6 +194,7 @@ export const reaction = pgTable(
     userId: userId(),
     /** 1 for a like, -1 for a dislike */
     value: smallint("value").notNull(),
+    createdAt,
   },
   (table) => [
     primaryKey({ columns: [table.photoId, table.userId] }),

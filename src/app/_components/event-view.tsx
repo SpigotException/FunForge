@@ -30,6 +30,7 @@ import { ConfirmDelete } from "./confirm-delete";
 import { EventDialog } from "./event-dialog";
 import { EventPeople } from "./event-people";
 import { PhotoGrid } from "./photo-grid";
+import { NotificationBell } from "./notifications";
 import { SearchButton } from "./search";
 import { UploadDialog } from "./upload-dialog";
 import { usePhotoUpload } from "./use-photo-upload";
@@ -128,6 +129,7 @@ export function EventView({ id }: { id: string }) {
           </Button>
           <div className="flex items-center gap-1">
             <SearchButton />
+            <NotificationBell />
             {event.data.canEdit && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

@@ -15,6 +15,7 @@ import { api } from "~/trpc/react";
 import { EventCard } from "./event-card";
 import { PersonAvatar } from "./person-avatar";
 import { PhotoGrid } from "./photo-grid";
+import { NotificationBell } from "./notifications";
 import { SearchButton } from "./search";
 import { UserMenu } from "./user-menu";
 
@@ -47,6 +48,7 @@ export function Profile({ id, user }: { id: string; user: CurrentUser }) {
         </Button>
         <div className="flex items-center gap-1">
           <SearchButton />
+          <NotificationBell />
           <UserMenu user={user} />
         </div>
       </header>
