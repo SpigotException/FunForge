@@ -1,0 +1,17 @@
+[Unit]
+Description=T3 web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/srv/t3-web/current
+ExecStart=/srv/t3-web/current/node server.js
+Environment=NODE_ENV=production PORT=8000 HOSTNAME=0.0.0.0
+DynamicUser=yes
+ProtectHome=yes
+Restart=on-failure
+RestartSec=3
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target
