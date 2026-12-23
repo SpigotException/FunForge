@@ -9,16 +9,17 @@ import { api } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
 import { Lightbox } from "./lightbox";
 
-const PHOTO_PARAM = "bild";
-
 /** Square previews that open the enlarged view */
 export function PhotoGrid({
   photos,
   title,
+  param = "bild",
   onDeleted,
 }: {
   photos: Photo[];
   title: string;
+  /** Name in the URL, has to differ between two grids on one page */
+  param?: string;
   onDeleted: (id: string) => void;
 }) {
   const utils = api.useUtils();
@@ -26,14 +27,14 @@ export function PhotoGrid({
 
   // The open image lives in the URL so that the phone's back button closes it
   const openedHere = useRef(false);
-  const currentId = useSearchParams().get(PHOTO_PARAM);
+  const currentId = useSearchParams().get(param);
   const current = photos.find((photo) => photo.id === currentId);
   const open = (id: string) => {
     openedHere.current = true;
-    window.history.pushState(null, "", `?${PHOTO_PARAM}=${id}`);
+    window.history.pushState(null, "", `?${param}=${id}`);
   };
   const show = (id: string) =>
-    window.history.replaceState(null, "", `?${PHOTO_PARAM}=${id}`);
+    window.history.replaceState(null, "", `?${param}=${id}`);
   const close = () => {
     if (openedHere.current) {
       openedHere.current = false;

@@ -7,14 +7,15 @@ import { type CurrentUser } from "./auth";
 import { db } from "./db";
 import { comment, reaction, user } from "./db/schema";
 import { findPhoto, ForbiddenError, newId } from "./events";
-import { personColumns, toPerson } from "./people";
+import { listPhotoTags, personColumns, toPerson } from "./people";
 
 export async function getPhotoDetails(
   photoId: string,
   viewer: CurrentUser,
 ): Promise<PhotoDetails> {
-  const [{ canDelete }, counts, [own], comments] = await Promise.all([
-    findPhoto(photoId, viewer),
+  const { canDelete, event } = await findPhoto(photoId, viewer);
+  const [people, counts, [own], comments] = await Promise.all([
+    listPhotoTags(photoId, viewer, canDelete),
     db()
       .select({ value: reaction.value, count: count() })
       .from(reaction)
@@ -39,6 +40,8 @@ export async function getPhotoDetails(
     likes: countOf(1),
     dislikes: countOf(-1),
     mine: own?.value ?? 0,
+    eventId: event.id,
+    people,
     comments: await Promise.all(
       comments.map(async (row) => ({
         id: row.comment.id,

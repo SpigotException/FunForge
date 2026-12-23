@@ -15,6 +15,13 @@
       "when": 1798059743713,
       "tag": "0001_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798060593618,
+      "tag": "0002_private_events",
+      "breakpoints": true
     }
   ]
 }

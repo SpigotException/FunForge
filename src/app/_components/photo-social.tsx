@@ -6,6 +6,7 @@ import {
   ThumbsDownIcon,
   ThumbsUpIcon,
   Trash2Icon,
+  UserPlusIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import { formatTime } from "~/lib/format";
 import { type PhotoDetails } from "~/lib/types";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
+import { PeoplePicker } from "./people-picker";
 import { PersonAvatar } from "./person-avatar";
 
 const barButton =
@@ -58,7 +60,18 @@ export function PhotoSocial({
   const toggle = (value: 1 | -1) =>
     react.mutate({ ...input, value: details.data?.mine === value ? 0 : value });
 
-  const { likes, dislikes, mine, comments } = details.data ?? {};
+  const [tagging, setTagging] = useState(false);
+  const tagOptions = {
+    onError: () => toast.error("Das hat nicht geklappt."),
+    onSettled: async () => {
+      void utils.people.profile.invalidate();
+      await refresh();
+    },
+  };
+  const addTag = api.photo.addTag.useMutation(tagOptions);
+  const removeTag = api.photo.removeTag.useMutation(tagOptions);
+
+  const { likes, dislikes, mine, comments, people } = details.data ?? {};
 
   return (
     <aside className="flex shrink-0 flex-col bg-neutral-950 pb-[env(safe-area-inset-bottom)] lg:w-96 lg:border-l lg:border-white/10">
@@ -91,7 +104,16 @@ export function PhotoSocial({
         </Button>
         <Button
           variant="ghost"
-          className={cn(barButton, "ml-auto lg:hidden")}
+          className={cn(barButton, "ml-auto")}
+          disabled={!details.data}
+          aria-label="Leute auf dem Bild markieren"
+          onClick={() => setTagging(true)}
+        >
+          <UserPlusIcon className="size-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          className={cn(barButton, "lg:hidden")}
           aria-label="Kommentare"
           aria-expanded={open}
           onClick={onToggle}
@@ -100,6 +122,36 @@ export function PhotoSocial({
           {comments?.length ?? 0}
         </Button>
       </div>
+
+      {!!people?.length && (
+        <ul
+          aria-label="Auf dem Bild"
+          className="flex max-h-24 shrink-0 flex-wrap gap-2 overflow-y-auto px-3 pb-3"
+        >
+          {people.map((person) => (
+            <li key={person.id} className="max-w-full">
+              <Link
+                href={`/u/${person.id}`}
+                className="flex h-9 items-center gap-2 rounded-full bg-white/10 pr-3 pl-1 text-sm hover:bg-white/20"
+              >
+                <PersonAvatar person={person} className="size-7" />
+                <span className="truncate">{person.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <PeoplePicker
+        open={tagging}
+        onOpenChange={setTagging}
+        title="Leute auf dem Bild markieren"
+        tags={people}
+        eventId={details.data?.eventId}
+        onToggle={(userId, adding) => {
+          if (addTag.isPending || removeTag.isPending) return;
+          (adding ? addTag : removeTag).mutate({ ...input, userId });
+        }}
+      />
 
       <div
         className={cn(

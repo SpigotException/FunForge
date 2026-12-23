@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { compressImage } from "~/lib/compress-image";
+import { type Photo } from "~/lib/types";
 import { type CurrentUser } from "~/server/auth";
 import { api } from "~/trpc/react";
 import { EventCard } from "./event-card";
@@ -20,6 +21,21 @@ import { UserMenu } from "./user-menu";
 export function Profile({ id, user }: { id: string; user: CurrentUser }) {
   const utils = api.useUtils();
   const profile = api.people.profile.useQuery({ id });
+
+  const onPhotoDeleted = (photoId: string) => {
+    const others = (photos: Photo[]) =>
+      photos.filter((photo) => photo.id !== photoId);
+    utils.people.profile.setData(
+      { id },
+      (data) =>
+        data && {
+          ...data,
+          photos: others(data.photos),
+          taggedPhotos: others(data.taggedPhotos),
+        },
+    );
+    void utils.event.photos.invalidate();
+  };
 
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
@@ -75,19 +91,7 @@ export function Profile({ id, user }: { id: string; user: CurrentUser }) {
               <PhotoGrid
                 photos={profile.data.photos}
                 title={profile.data.person.name}
-                onDeleted={(photoId) => {
-                  utils.people.profile.setData(
-                    { id },
-                    (data) =>
-                      data && {
-                        ...data,
-                        photos: data.photos.filter(
-                          (photo) => photo.id !== photoId,
-                        ),
-                      },
-                  );
-                  void utils.event.photos.invalidate();
-                }}
+                onDeleted={onPhotoDeleted}
               />
             </div>
           ) : (
@@ -96,6 +100,22 @@ export function Profile({ id, user }: { id: string; user: CurrentUser }) {
                 ? "Noch keine Bilder. Wähle beim Hochladen in einem Event „Im Event und auf meiner Seite“."
                 : "Noch keine Bilder."}
             </p>
+          )}
+
+          {profile.data.taggedPhotos.length > 0 && (
+            <>
+              <h2 className="font-heading mt-10 mb-4 text-2xl font-bold">
+                Markiert auf
+              </h2>
+              <div className="-mx-4 sm:mx-0">
+                <PhotoGrid
+                  photos={profile.data.taggedPhotos}
+                  title={`Bilder mit ${profile.data.person.name}`}
+                  param="markiert"
+                  onDeleted={onPhotoDeleted}
+                />
+              </div>
+            </>
           )}
 
           <h2 className="font-heading mt-10 mb-4 text-2xl font-bold">

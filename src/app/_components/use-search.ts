@@ -5,8 +5,8 @@ import { api } from "~/trpc/react";
 
 const DELAY_MS = 150;
 
-/** Searches people and events while typing. */
-export function useSearch(enabled: boolean) {
+/** Searches while typing, with an event only for people who may see it. */
+export function useSearch(eventId?: string) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -15,8 +15,8 @@ export function useSearch(enabled: boolean) {
   }, [text]);
 
   const result = api.people.search.useQuery(
-    { query },
-    { enabled, placeholderData: keepPreviousData },
+    { query, eventId },
+    { placeholderData: keepPreviousData },
   );
   return { text, setText, result };
 }

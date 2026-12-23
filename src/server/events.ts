@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
-import { and, count, desc, eq, type SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 
 import {
   type EventInput,
@@ -12,7 +12,7 @@ import {
 } from "~/lib/types";
 import { type CurrentUser } from "./auth";
 import { db } from "./db";
-import { event, photo, user as userTable } from "./db/schema";
+import { event, eventTag, photo, user as userTable } from "./db/schema";
 import { deleteObjects, putObject, signedUrl } from "./r2";
 
 /** R2 is free up to 10 GB */
@@ -27,7 +27,7 @@ export const newId = () => randomBytes(12).toString("hex");
 const photoKey = (eventId: string, id: string) => `photos/${eventId}/${id}`;
 const thumbKey = (eventId: string, id: string) => `thumbs/${eventId}/${id}`;
 
-const canEdit = (row: typeof event.$inferSelect, user: CurrentUser) =>
+export const canEdit = (row: typeof event.$inferSelect, user: CurrentUser) =>
   user.isAdmin || row.createdBy === user.id;
 
 const canDeletePhoto = (
@@ -44,6 +44,7 @@ const toEvent = (
   date: row.date,
   location: row.location,
   description: row.description,
+  isPrivate: row.isPrivate,
   canEdit: canEdit(row, user),
 });
 
@@ -59,24 +60,50 @@ async function toPhoto(
   return { id, width, height, size, url, thumbUrl, canDelete };
 }
 
-async function findEvent(id: string) {
-  const [row] = await db().select().from(event).where(eq(event.id, id));
+/** Condition for the events that a user may see. Every query needs it. */
+export const visibleTo = (user: CurrentUser) =>
+  user.isAdmin
+    ? undefined
+    : or(
+        eq(event.isPrivate, false),
+        eq(event.createdBy, user.id),
+        inArray(
+          event.id,
+          db()
+            .select({ id: eventTag.eventId })
+            .from(eventTag)
+            .where(eq(eventTag.userId, user.id)),
+        ),
+      );
+
+/** Private events look the same as missing ones to everybody else. */
+export async function findEvent(id: string, user: CurrentUser) {
+  const [row] = await db()
+    .select()
+    .from(event)
+    .where(and(eq(event.id, id), visibleTo(user)));
+  if (!row) throw new NotFoundError();
   return row;
 }
 
 export async function findEditableEvent(id: string, user: CurrentUser) {
-  const row = await findEvent(id);
-  if (!row) throw new NotFoundError();
+  const row = await findEvent(id, user);
   if (!canEdit(row, user)) throw new ForbiddenError();
   return row;
 }
 
 export async function getEvent(id: string, user: CurrentUser) {
-  const row = await findEvent(id);
+  const [row] = await db()
+    .select()
+    .from(event)
+    .where(and(eq(event.id, id), visibleTo(user)));
   return row ? toEvent(row, user) : null;
 }
 
-export async function listEvents(where?: SQL): Promise<EventSummary[]> {
+export async function listEvents(
+  user: CurrentUser,
+  where?: SQL,
+): Promise<EventSummary[]> {
   const ranked = db()
     .select({
       id: photo.id,
@@ -91,7 +118,7 @@ export async function listEvents(where?: SQL): Promise<EventSummary[]> {
     db()
       .select()
       .from(event)
-      .where(where)
+      .where(and(where, visibleTo(user)))
       .orderBy(desc(event.date), desc(event.createdAt)),
     db()
       .select({ eventId: photo.eventId, count: count() })
@@ -104,22 +131,25 @@ export async function listEvents(where?: SQL): Promise<EventSummary[]> {
       .orderBy(ranked.rank),
   ]);
   return Promise.all(
-    events.map(async ({ id, title, date, location, description }) => ({
-      id,
-      title,
-      date,
-      location,
-      description,
-      photoCount: counts.find((row) => row.eventId === id)?.count ?? 0,
-      covers: await Promise.all(
-        covers
-          .filter((row) => row.eventId === id)
-          .map(async (row) => ({
-            id: row.id,
-            thumbUrl: await signedUrl(thumbKey(id, row.id)),
-          })),
-      ),
-    })),
+    events.map(
+      async ({ id, title, date, location, description, isPrivate }) => ({
+        id,
+        title,
+        date,
+        location,
+        description,
+        isPrivate,
+        photoCount: counts.find((row) => row.eventId === id)?.count ?? 0,
+        covers: await Promise.all(
+          covers
+            .filter((row) => row.eventId === id)
+            .map(async (row) => ({
+              id: row.id,
+              thumbUrl: await signedUrl(thumbKey(id, row.id)),
+            })),
+        ),
+      }),
+    ),
   );
 }
 
@@ -159,12 +189,12 @@ export async function deleteEvent(id: string, user: CurrentUser) {
   await db().delete(event).where(eq(event.id, id));
 }
 
-async function photosWhere(where: SQL | undefined, user: CurrentUser) {
+export async function photosWhere(where: SQL | undefined, user: CurrentUser) {
   const rows = await db()
     .select()
     .from(photo)
     .innerJoin(event, eq(photo.eventId, event.id))
-    .where(where)
+    .where(and(where, visibleTo(user)))
     .orderBy(desc(photo.createdAt), desc(photo.id));
   return Promise.all(
     rows.map((row) => toPhoto(row.photo, canDeletePhoto(row, user))),
@@ -174,17 +204,13 @@ async function photosWhere(where: SQL | undefined, user: CurrentUser) {
 export const listPhotos = (eventId: string, user: CurrentUser) =>
   photosWhere(eq(photo.eventId, eventId), user);
 
-/** Photos that somebody chose to show on their own page */
-export const listPagePhotos = (userId: string, user: CurrentUser) =>
-  photosWhere(and(eq(photo.uploadedBy, userId), eq(photo.onPage, true)), user);
-
 /** Loads a photo together with what the user may do with it. */
 export async function findPhoto(id: string, user: CurrentUser) {
   const [row] = await db()
     .select()
     .from(photo)
     .innerJoin(event, eq(photo.eventId, event.id))
-    .where(eq(photo.id, id));
+    .where(and(eq(photo.id, id), visibleTo(user)));
   if (!row) throw new NotFoundError();
   return { ...row, canDelete: canDeletePhoto(row, user) };
 }
@@ -226,7 +252,7 @@ export async function addPhoto(
   const size = full.data.byteLength;
   const thumbSize = thumb.data.byteLength;
 
-  if (!(await findEvent(eventId))) throw new NotFoundError();
+  await findEvent(eventId, user);
   await requireStorage(size + thumbSize);
 
   const id = newId();

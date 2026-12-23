@@ -5,6 +5,7 @@ import {
   CalendarIcon,
   EllipsisIcon,
   ImagePlusIcon,
+  LockIcon,
   MapPinIcon,
   PencilIcon,
   Trash2Icon,
@@ -165,6 +166,11 @@ export function EventView({ id }: { id: string }) {
                 {event.data.title}
               </h1>
               <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                {event.data.isPrivate && (
+                  <span className="text-foreground flex items-center gap-1.5 font-medium">
+                    <LockIcon className="size-4" /> Privat
+                  </span>
+                )}
                 <span className="flex items-center gap-1.5">
                   <CalendarIcon className="size-4" />
                   {formatDay(event.data.date)}
@@ -181,7 +187,7 @@ export function EventView({ id }: { id: string }) {
                   {event.data.description}
                 </p>
               )}
-              <EventPeople eventId={id} />
+              <EventPeople event={event.data} />
             </div>
             <Button
               className="hidden h-11 px-5 sm:inline-flex"
@@ -265,6 +271,7 @@ export function EventView({ id }: { id: string }) {
 
       <UploadDialog
         count={picked.length}
+        isPrivate={event.data.isPrivate}
         onCancel={() => setPicked([])}
         onChoose={(onPage) => {
           setPicked([]);

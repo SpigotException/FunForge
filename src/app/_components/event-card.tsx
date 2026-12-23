@@ -1,4 +1,4 @@
-import { ImagesIcon, MapPinIcon } from "lucide-react";
+import { ImagesIcon, LockIcon, MapPinIcon } from "lucide-react";
 import Link from "next/link";
 
 import { dayAndMonth, formatDay, formatPhotoCount } from "~/lib/format";
@@ -18,6 +18,11 @@ export function EventCard({ event }: { event: EventSummary }) {
         {event.title}
       </h2>
       <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {event.isPrivate && (
+          <span className="text-foreground flex items-center gap-1 font-medium">
+            <LockIcon className="size-3.5" /> Privat
+          </span>
+        )}
         <span>{formatDay(event.date)}</span>
         {event.location && (
           <span className="flex min-w-0 items-center gap-1">

@@ -6,10 +6,15 @@ export const eventInput = z.object({
   date: z.string().date(),
   location: z.string().trim().max(80),
   description: z.string().trim().max(500),
+  /** Only for its creator, the people added to it and admins */
+  isPrivate: z.boolean(),
 });
 
 /** What other users may see of an account, so never the email address */
 export type Person = { id: string; name: string; avatarUrl: string | null };
+
+/** A person marked on an event or a photo */
+export type Tag = Person & { isMe: boolean; canRemove: boolean };
 
 export const commentText = z.string().trim().min(1).max(500);
 
@@ -19,6 +24,8 @@ export type PhotoDetails = {
   dislikes: number;
   /** The user's own reaction, 0 for none */
   mine: number;
+  eventId: string;
+  people: Tag[];
   comments: {
     id: string;
     text: string;

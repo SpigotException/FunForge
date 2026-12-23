@@ -15,7 +15,7 @@ import {
 const byId = z.object({ id: z.string().max(100) });
 
 export const eventRouter = createTRPCRouter({
-  list: protectedProcedure.query(() => listEvents()),
+  list: protectedProcedure.query(({ ctx }) => listEvents(ctx.user)),
 
   get: protectedProcedure
     .input(byId)

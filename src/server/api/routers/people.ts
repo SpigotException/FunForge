@@ -15,8 +15,10 @@ const tag = z.object({ eventId: id, userId: id });
 
 export const peopleRouter = createTRPCRouter({
   search: protectedProcedure
-    .input(z.object({ query: z.string().trim().max(80) }))
-    .query(({ input }) => search(input.query)),
+    .input(
+      z.object({ query: z.string().trim().max(80), eventId: id.optional() }),
+    )
+    .query(({ ctx, input }) => search(input.query, ctx.user, input.eventId)),
 
   profile: protectedProcedure
     .input(z.object({ id }))

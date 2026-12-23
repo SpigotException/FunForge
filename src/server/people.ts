@@ -1,18 +1,32 @@
 import "server-only";
 
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
-import { type Person } from "~/lib/types";
+import { type Person, type Tag } from "~/lib/types";
 import { type CurrentUser } from "./auth";
 import { db } from "./db";
-import { event, eventTag, user } from "./db/schema";
+import { event, eventTag, photo, photoTag, user } from "./db/schema";
 import {
-  findEditableEvent,
+  canEdit,
+  findEvent,
+  findPhoto,
+  ForbiddenError,
   listEvents,
-  listPagePhotos,
   newId,
   NotFoundError,
+  photosWhere,
   requireStorage,
+  visibleTo,
 } from "./events";
 import { deleteObjects, putObject, signedUrl } from "./r2";
 
@@ -39,14 +53,45 @@ export const toPerson = async (row: {
   avatarUrl: await avatarUrl(row.id, row.avatar),
 });
 
-/** Finds people by name and events by title or place. */
-export async function search(query: string) {
+/** Condition for the people who may see an event, apart from admins */
+const membersOf = (parent: typeof event.$inferSelect) =>
+  parent.isPrivate
+    ? or(
+        parent.createdBy ? eq(user.id, parent.createdBy) : undefined,
+        inArray(
+          user.id,
+          db()
+            .select({ id: eventTag.userId })
+            .from(eventTag)
+            .where(eq(eventTag.eventId, parent.id)),
+        ),
+      )
+    : undefined;
+
+/**
+ * Finds people by name and events by title or place. With an event it only
+ * finds people who may see that event.
+ */
+export async function search(
+  query: string,
+  viewer: CurrentUser,
+  eventId?: string,
+) {
+  const members = eventId
+    ? membersOf(await findEvent(eventId, viewer))
+    : undefined;
   const pattern = `%${query.replace(/[\\%_]/g, "\\$&")}%`;
   const [people, events] = await Promise.all([
     db()
       .select(personColumns)
       .from(user)
-      .where(and(ilike(user.name, pattern), sql`${user.banned} is not true`))
+      .where(
+        and(
+          ilike(user.name, pattern),
+          sql`${user.banned} is not true`,
+          members,
+        ),
+      )
       .orderBy(asc(user.name))
       .limit(SEARCH_LIMIT),
     db()
@@ -55,26 +100,43 @@ export async function search(query: string) {
         title: event.title,
         date: event.date,
         location: event.location,
+        isPrivate: event.isPrivate,
       })
       .from(event)
-      .where(or(ilike(event.title, pattern), ilike(event.location, pattern)))
+      .where(
+        and(
+          or(ilike(event.title, pattern), ilike(event.location, pattern)),
+          visibleTo(viewer),
+        ),
+      )
       .orderBy(desc(event.date))
       .limit(SEARCH_LIMIT),
   ]);
   return { people: await Promise.all(people.map(toPerson)), events };
 }
 
-/** The page of a user with the chosen photos and the events they are on */
+/** The page of a user, without private events that the viewer may not see */
 export async function getProfile(id: string, viewer: CurrentUser) {
   const [row] = await db()
     .select(personColumns)
     .from(user)
     .where(eq(user.id, id));
   if (!row) return null;
-  const [person, photos, events] = await Promise.all([
+  const [person, photos, taggedPhotos, events] = await Promise.all([
     toPerson(row),
-    listPagePhotos(id, viewer),
+    photosWhere(and(eq(photo.uploadedBy, id), eq(photo.onPage, true)), viewer),
+    photosWhere(
+      inArray(
+        photo.id,
+        db()
+          .select({ id: photoTag.photoId })
+          .from(photoTag)
+          .where(eq(photoTag.userId, id)),
+      ),
+      viewer,
+    ),
     listEvents(
+      viewer,
       inArray(
         event.id,
         db()
@@ -84,45 +146,56 @@ export async function getProfile(id: string, viewer: CurrentUser) {
       ),
     ),
   ]);
-  return { person, photos, events, isMe: id === viewer.id };
+  return { person, photos, taggedPhotos, events, isMe: id === viewer.id };
 }
 
+const toTag = async (
+  row: Parameters<typeof toPerson>[0] & { taggedBy: string | null },
+  viewer: CurrentUser,
+  canRemove: boolean,
+): Promise<Tag> => ({
+  ...(await toPerson(row)),
+  isMe: row.id === viewer.id,
+  canRemove: canRemove || row.id === viewer.id || row.taggedBy === viewer.id,
+});
+
 export async function listTags(eventId: string, viewer: CurrentUser) {
+  const parent = await findEvent(eventId, viewer);
   const rows = await db()
-    .select({
-      ...personColumns,
-      taggedBy: eventTag.taggedBy,
-      createdBy: event.createdBy,
-    })
+    .select({ ...personColumns, taggedBy: eventTag.taggedBy })
     .from(eventTag)
     .innerJoin(user, eq(eventTag.userId, user.id))
-    .innerJoin(event, eq(eventTag.eventId, event.id))
     .where(eq(eventTag.eventId, eventId))
     .orderBy(asc(eventTag.createdAt), asc(user.name));
   return Promise.all(
-    rows.map(async (row) => ({
-      ...(await toPerson(row)),
-      canRemove:
-        viewer.isAdmin ||
-        [row.id, row.taggedBy, row.createdBy].includes(viewer.id),
-    })),
+    rows.map((row) =>
+      toTag(
+        parent.isPrivate ? { ...row, taggedBy: null } : row,
+        viewer,
+        canEdit(parent, viewer),
+      ),
+    ),
   );
 }
 
+/** Everybody may mark people, but only editors let them into private events. */
 export async function addTag(
   eventId: string,
   userId: string,
   viewer: CurrentUser,
 ) {
-  const [[parent], [person]] = await Promise.all([
-    db().select({ id: event.id }).from(event).where(eq(event.id, eventId)),
-    db().select({ id: user.id }).from(user).where(eq(user.id, userId)),
-  ]);
-  if (!parent || !person) throw new NotFoundError();
+  const parent = await findEvent(eventId, viewer);
+  if (parent.isPrivate && !canEdit(parent, viewer)) throw new ForbiddenError();
+  await requirePerson(eq(user.id, userId));
   await db()
     .insert(eventTag)
     .values({ eventId, userId, taggedBy: viewer.id })
     .onConflictDoNothing();
+}
+
+async function requirePerson(where: SQL | undefined) {
+  const [person] = await db().select({ id: user.id }).from(user).where(where);
+  if (!person) throw new NotFoundError();
 }
 
 /** Allowed for the marked person, whoever marked them and event editors */
@@ -131,13 +204,79 @@ export async function removeTag(
   userId: string,
   viewer: CurrentUser,
 ) {
+  const parent = await findEvent(eventId, viewer);
   const where = and(eq(eventTag.eventId, eventId), eq(eventTag.userId, userId));
   const [tag] = await db().select().from(eventTag).where(where);
   if (!tag) return;
-  if (userId !== viewer.id && tag.taggedBy !== viewer.id) {
-    await findEditableEvent(eventId, viewer);
+  // In a private event the mark is the access, so only editors take it away
+  const isOwn = !parent.isPrivate && tag.taggedBy === viewer.id;
+  if (userId !== viewer.id && !isOwn && !canEdit(parent, viewer)) {
+    throw new ForbiddenError();
   }
-  await db().delete(eventTag).where(where);
+  await db().transaction(async (tx) => {
+    await tx.delete(eventTag).where(where);
+    // Whoever is no longer in a private event is not on its photos either
+    if (parent.isPrivate && parent.createdBy !== userId) {
+      await tx
+        .delete(photoTag)
+        .where(
+          and(
+            eq(photoTag.userId, userId),
+            inArray(
+              photoTag.photoId,
+              tx
+                .select({ id: photo.id })
+                .from(photo)
+                .where(eq(photo.eventId, eventId)),
+            ),
+          ),
+        );
+    }
+  });
+}
+
+/** The caller has checked that the viewer may see the photo. */
+export async function listPhotoTags(
+  photoId: string,
+  viewer: CurrentUser,
+  canRemove: boolean,
+) {
+  const rows = await db()
+    .select({ ...personColumns, taggedBy: photoTag.taggedBy })
+    .from(photoTag)
+    .innerJoin(user, eq(photoTag.userId, user.id))
+    .where(eq(photoTag.photoId, photoId))
+    .orderBy(asc(photoTag.createdAt), asc(user.name));
+  return Promise.all(rows.map((row) => toTag(row, viewer, canRemove)));
+}
+
+export async function addPhotoTag(
+  photoId: string,
+  userId: string,
+  viewer: CurrentUser,
+) {
+  const { event: parent } = await findPhoto(photoId, viewer);
+  await requirePerson(and(eq(user.id, userId), membersOf(parent)));
+  await db()
+    .insert(photoTag)
+    .values({ photoId, userId, taggedBy: viewer.id })
+    .onConflictDoNothing();
+}
+
+/** Allowed for the marked person, whoever marked them and photo editors */
+export async function removePhotoTag(
+  photoId: string,
+  userId: string,
+  viewer: CurrentUser,
+) {
+  const { canDelete } = await findPhoto(photoId, viewer);
+  const where = and(eq(photoTag.photoId, photoId), eq(photoTag.userId, userId));
+  const [tag] = await db().select().from(photoTag).where(where);
+  if (!tag) return;
+  if (!canDelete && ![userId, tag.taggedBy].includes(viewer.id)) {
+    throw new ForbiddenError();
+  }
+  await db().delete(photoTag).where(where);
 }
 
 export async function setAvatar(

@@ -13,6 +13,7 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { today } from "~/lib/format";
 import { type EventItem } from "~/lib/types";
@@ -91,6 +92,7 @@ function EventForm({
           date: text("date"),
           location: text("location"),
           description: text("description"),
+          isPrivate: data.has("private"),
         };
         if (event) update.mutate({ ...input, id: event.id });
         else create.mutate(input);
@@ -143,6 +145,23 @@ function EventForm({
           maxLength={500}
           defaultValue={event?.description}
           className="text-base sm:text-sm"
+        />
+      </div>
+      <div className="flex items-center justify-between gap-4">
+        <div className="grid gap-1">
+          <Label htmlFor={`${id}-private`}>Privates Event</Label>
+          <p
+            id={`${id}-private-hint`}
+            className="text-muted-foreground text-sm"
+          >
+            Nur du, die hinzugefügten Leute und Admins sehen es.
+          </p>
+        </div>
+        <Switch
+          id={`${id}-private`}
+          name="private"
+          aria-describedby={`${id}-private-hint`}
+          defaultChecked={event?.isPrivate}
         />
       </div>
       <Button

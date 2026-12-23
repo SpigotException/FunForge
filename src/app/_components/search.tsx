@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarIcon, SearchIcon } from "lucide-react";
+import { CalendarIcon, LockIcon, SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
@@ -72,7 +72,7 @@ export function SearchButton() {
 
 function Results({ onDone }: { onDone: () => void }) {
   const router = useRouter();
-  const { text, setText, result } = useSearch(true);
+  const { text, setText, result } = useSearch();
   const { people = [], events = [] } = result.data ?? {};
   const go = (path: string) => {
     onDone();
@@ -114,14 +114,22 @@ function Results({ onDone }: { onDone: () => void }) {
                 onSelect={() => go(`/events/${event.id}`)}
               >
                 <span className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-                  <CalendarIcon className="size-4" />
+                  {event.isPrivate ? (
+                    <LockIcon className="size-4" />
+                  ) : (
+                    <CalendarIcon className="size-4" />
+                  )}
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate font-medium">
                     {event.title}
                   </span>
                   <span className="text-muted-foreground block truncate text-sm">
-                    {[formatDay(event.date), event.location]
+                    {[
+                      event.isPrivate && "Privat",
+                      formatDay(event.date),
+                      event.location,
+                    ]
                       .filter(Boolean)
                       .join(", ")}
                   </span>

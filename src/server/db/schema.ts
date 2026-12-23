@@ -94,6 +94,8 @@ export const event = pgTable("event", {
   date: date("date", { mode: "string" }).notNull(),
   location: text("location").notNull(),
   description: text("description").notNull(),
+  /** Only for its creator, the people marked on it and admins */
+  isPrivate: boolean("is_private").notNull().default(false),
   /** Empty once the account is deleted. Then only admins can change it. */
   createdBy: text("created_by").references(() => user.id, {
     onDelete: "set null",
@@ -127,7 +129,7 @@ export const photo = pgTable(
   ],
 );
 
-/** People who are marked as part of an event */
+/** People marked on an event. They are the members of a private event. */
 export const eventTag = pgTable(
   "event_tag",
   {
@@ -150,6 +152,23 @@ const photoId = () =>
   text("photo_id")
     .notNull()
     .references(() => photo.id, { onDelete: "cascade" });
+
+/** People marked on a photo */
+export const photoTag = pgTable(
+  "photo_tag",
+  {
+    photoId: photoId(),
+    userId: userId(),
+    taggedBy: text("tagged_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt,
+  },
+  (table) => [
+    primaryKey({ columns: [table.photoId, table.userId] }),
+    index("photo_tag_user_id").on(table.userId),
+  ],
+);
 
 export const comment = pgTable(
   "comment",
