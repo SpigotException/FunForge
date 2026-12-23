@@ -27,7 +27,7 @@ export const ID_PATTERN = /^[0-9a-f]{24}$/;
 export const PHOTO_ID_PATTERN = /^\d{13}-[0-9a-f]{12}-(\d+)x(\d+)-(\d+)$/;
 
 /** R2 is free up to 10 GB. Uploads stop a little earlier. */
-const STORAGE_LIMIT = 9_500_000_000;
+const STORAGE_LIMIT = 9_900_000_000;
 const COVER_COUNT = 3;
 
 export class StorageFullError extends Error {}
@@ -124,7 +124,7 @@ export async function listPhotos(eventId: string) {
   return Promise.all(ids.map((id) => toPhoto(eventId, id)));
 }
 
-/** Counted once per server start and then kept up to date */
+/** Counted on the first upload after a start or a delete, then kept up to date */
 let usedBytes: Promise<number> | undefined;
 
 async function measure() {
@@ -165,4 +165,5 @@ export async function addPhoto(
 
 export async function deletePhoto(eventId: string, id: string) {
   await deleteObjects([thumbKey(eventId, id), photoKey(eventId, id)]);
+  usedBytes = undefined;
 }
