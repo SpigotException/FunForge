@@ -1,4 +1,3 @@
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { eventInput } from "~/lib/types";
@@ -8,47 +7,39 @@ import {
   deleteEvent,
   deletePhoto,
   getEvent,
-  ID_PATTERN,
   listEvents,
   listPhotos,
-  PHOTO_ID_PATTERN,
-  saveEvent,
+  updateEvent,
 } from "~/server/events";
 
-const id = z.string().regex(ID_PATTERN);
+const byId = z.object({ id: z.string().max(100) });
 
 export const eventRouter = createTRPCRouter({
   list: protectedProcedure.query(() => listEvents()),
 
   get: protectedProcedure
-    .input(z.object({ id: z.string() }))
-    .query(({ input }) =>
-      ID_PATTERN.test(input.id) ? getEvent(input.id) : null,
-    ),
+    .input(byId)
+    .query(({ ctx, input }) => getEvent(input.id, ctx.user)),
 
   create: protectedProcedure
     .input(eventInput)
-    .mutation(({ input }) => createEvent(input)),
+    .mutation(({ ctx, input }) => createEvent(input, ctx.user)),
 
   update: protectedProcedure
-    .input(eventInput.extend({ id }))
-    .mutation(async ({ input }) => {
-      const event = await getEvent(input.id);
-      if (!event) throw new TRPCError({ code: "NOT_FOUND" });
-      return saveEvent({ ...event, ...input });
-    }),
-
-  delete: protectedProcedure
-    .input(z.object({ id }))
-    .mutation(({ input }) => deleteEvent(input.id)),
-
-  photos: protectedProcedure
-    .input(z.object({ id: z.string() }))
-    .query(({ input }) =>
-      ID_PATTERN.test(input.id) ? listPhotos(input.id) : [],
+    .input(eventInput.merge(byId))
+    .mutation(({ ctx, input: { id, ...input } }) =>
+      updateEvent(id, input, ctx.user),
     ),
 
+  delete: protectedProcedure
+    .input(byId)
+    .mutation(({ ctx, input }) => deleteEvent(input.id, ctx.user)),
+
+  photos: protectedProcedure
+    .input(byId)
+    .query(({ ctx, input }) => listPhotos(input.id, ctx.user)),
+
   deletePhoto: protectedProcedure
-    .input(z.object({ eventId: id, id: z.string().regex(PHOTO_ID_PATTERN) }))
-    .mutation(({ input }) => deletePhoto(input.eventId, input.id)),
+    .input(byId)
+    .mutation(({ ctx, input }) => deletePhoto(input.id, ctx.user)),
 });

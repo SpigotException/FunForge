@@ -9,6 +9,8 @@ const config = {
   // Self-contained server bundle, deployed by .github/workflows/ci-cd.yml
   output: "standalone",
   outputFileTracingRoot: import.meta.dirname,
+  // Read by src/instrumentation.ts at startup
+  outputFileTracingIncludes: { "/*": ["./drizzle/**/*"] },
 };
 
 export default config;

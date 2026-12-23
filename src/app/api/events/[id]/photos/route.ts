@@ -1,13 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { isSignedIn } from "~/server/auth";
-import {
-  addPhoto,
-  getEvent,
-  ID_PATTERN,
-  StorageFullError,
-} from "~/server/events";
+import { getCurrentUser } from "~/server/auth";
+import { addPhoto, NotFoundError, StorageFullError } from "~/server/events";
 
 const MAX_FULL = 8_000_000;
 const MAX_THUMB = 1_000_000;
@@ -32,7 +27,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (!isSignedIn(request.headers)) return fail(401);
+  const user = await getCurrentUser(request.headers);
+  if (!user) return fail(401);
 
   const length = Number(request.headers.get("content-length"));
   if (!length || length > MAX_FULL + MAX_THUMB + 10_000) return fail(413);
@@ -40,19 +36,23 @@ export async function POST(
   const { id } = await params;
   const form = await request.formData().catch(() => null);
   const body = upload.safeParse(form && Object.fromEntries(form));
-  if (!body.success || !ID_PATTERN.test(id)) return fail(400);
+  if (!body.success) return fail(400);
 
   try {
-    if (!(await getEvent(id))) return fail(404);
     const { full, thumb, width, height } = body.data;
-    const photo = await addPhoto(id, {
-      width,
-      height,
-      full: { data: await full.arrayBuffer(), type: full.type },
-      thumb: { data: await thumb.arrayBuffer(), type: thumb.type },
-    });
+    const photo = await addPhoto(
+      id,
+      {
+        width,
+        height,
+        full: { data: await full.arrayBuffer(), type: full.type },
+        thumb: { data: await thumb.arrayBuffer(), type: thumb.type },
+      },
+      user,
+    );
     return NextResponse.json(photo);
   } catch (error) {
+    if (error instanceof NotFoundError) return fail(404);
     if (error instanceof StorageFullError) return fail(507);
     console.error("Upload failed:", error);
     return fail(502);

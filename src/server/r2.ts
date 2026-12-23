@@ -31,7 +31,7 @@ async function request(
   init: {
     method?: string;
     headers?: Record<string, string>;
-    body?: ArrayBuffer | string;
+    body?: ArrayBuffer;
   } = {},
 ) {
   const { client, base } = r2();
@@ -57,18 +57,9 @@ async function request(
   return response;
 }
 
-export async function getJson<T>(key: string) {
-  const response = await request(`/${key}`);
-  if (response.status === 404) {
-    await response.body?.cancel();
-    return null;
-  }
-  return (await response.json()) as T;
-}
-
 export async function putObject(
   key: string,
-  body: ArrayBuffer | string,
+  body: ArrayBuffer,
   contentType: string,
 ) {
   const response = await request(`/${key}`, {
@@ -90,31 +81,6 @@ export async function deleteObjects(keys: string[]) {
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
-}
-
-/** Lists in key order. All keys are made by us and need no XML unescaping. */
-export async function listObjects(prefix: string) {
-  const objects: { key: string; size: number }[] = [];
-  let token: string | undefined;
-  do {
-    const query = new URLSearchParams({ "list-type": "2", prefix });
-    if (token) query.set("continuation-token", token);
-    const response = await request(`?${query}`);
-    if (!response.ok) throw new Error("The R2 bucket does not exist");
-    const xml = await response.text();
-    for (const [, entry = ""] of xml.matchAll(
-      /<Contents>(.*?)<\/Contents>/gs,
-    )) {
-      objects.push({
-        key: /<Key>([^<]*)/.exec(entry)?.[1] ?? "",
-        size: Number(/<Size>(\d+)/.exec(entry)?.[1] ?? 0),
-      });
-    }
-    token = /<NextContinuationToken>([^<]*)/
-      .exec(xml)?.[1]
-      ?.replaceAll("&amp;", "&");
-  } while (token);
-  return objects;
 }
 
 /**

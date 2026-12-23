@@ -2,168 +2,235 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 
+import { count, desc, eq, sql } from "drizzle-orm";
+
 import {
   type EventInput,
   type EventItem,
   type EventSummary,
   type Photo,
 } from "~/lib/types";
-import {
-  deleteObjects,
-  getJson,
-  listObjects,
-  putObject,
-  signedUrl,
-} from "./r2";
+import { type CurrentUser } from "./auth";
+import { db } from "./db";
+import { event, photo } from "./db/schema";
+import { deleteObjects, putObject, signedUrl } from "./r2";
 
-/**
- * There is no database. The bucket holds
- *   events/<event>.json
- *   photos/<event>/<photo>
- *   thumbs/<event>/<photo>
- * and a photo id carries its own details: <time>-<random>-<w>x<h>-<bytes>
- */
-export const ID_PATTERN = /^[0-9a-f]{24}$/;
-export const PHOTO_ID_PATTERN = /^\d{13}-[0-9a-f]{12}-(\d+)x(\d+)-(\d+)$/;
-
-/** R2 is free up to 10 GB. Uploads stop a little earlier. */
-const STORAGE_LIMIT = 9_900_000_000;
+/** R2 is free up to 10 GB */
+export const STORAGE_LIMIT = 9_900_000_000;
 const COVER_COUNT = 3;
 
 export class StorageFullError extends Error {}
+export class NotFoundError extends Error {}
+export class ForbiddenError extends Error {}
 
-const eventKey = (id: string) => `events/${id}.json`;
+const newId = () => randomBytes(12).toString("hex");
 const photoKey = (eventId: string, id: string) => `photos/${eventId}/${id}`;
 const thumbKey = (eventId: string, id: string) => `thumbs/${eventId}/${id}`;
 
-async function toPhoto(eventId: string, id: string): Promise<Photo> {
-  const [, width, height, size] = PHOTO_ID_PATTERN.exec(id) ?? [];
+const canEdit = (row: typeof event.$inferSelect, user: CurrentUser) =>
+  user.isAdmin || row.createdBy === user.id;
+
+const toEvent = (
+  row: typeof event.$inferSelect,
+  user: CurrentUser,
+): EventItem => ({
+  id: row.id,
+  title: row.title,
+  date: row.date,
+  location: row.location,
+  description: row.description,
+  canEdit: canEdit(row, user),
+});
+
+async function toPhoto(
+  row: typeof photo.$inferSelect,
+  canDelete: boolean,
+): Promise<Photo> {
   const [url, thumbUrl] = await Promise.all([
-    signedUrl(photoKey(eventId, id)),
-    signedUrl(thumbKey(eventId, id)),
+    signedUrl(photoKey(row.eventId, row.id)),
+    signedUrl(thumbKey(row.eventId, row.id)),
   ]);
-  return {
-    id,
-    eventId,
-    width: Number(width),
-    height: Number(height),
-    size: Number(size),
-    url,
-    thumbUrl,
-  };
+  const { id, width, height, size } = row;
+  return { id, width, height, size, url, thumbUrl, canDelete };
 }
 
-/** Photo ids by event, newest first */
-async function photoIds(prefix: string) {
-  const byEvent = new Map<string, string[]>();
-  for (const { key } of (await listObjects(prefix)).reverse()) {
-    const [, eventId, id] = key.split("/");
-    if (!eventId || !id || !PHOTO_ID_PATTERN.test(id)) continue;
-    const ids = byEvent.get(eventId);
-    if (ids) ids.push(id);
-    else byEvent.set(eventId, [id]);
-  }
-  return byEvent;
+async function findEvent(id: string) {
+  const [row] = await db().select().from(event).where(eq(event.id, id));
+  return row;
 }
 
-export const getEvent = (id: string) => getJson<EventItem>(eventKey(id));
+async function editableEvent(id: string, user: CurrentUser) {
+  const row = await findEvent(id);
+  if (!row) throw new NotFoundError();
+  if (!canEdit(row, user)) throw new ForbiddenError();
+  return row;
+}
+
+export async function getEvent(id: string, user: CurrentUser) {
+  const row = await findEvent(id);
+  return row ? toEvent(row, user) : null;
+}
 
 export async function listEvents(): Promise<EventSummary[]> {
-  const [files, photos] = await Promise.all([
-    listObjects("events/"),
-    photoIds("thumbs/"),
+  const ranked = db()
+    .select({
+      id: photo.id,
+      eventId: photo.eventId,
+      rank: sql<number>`row_number() over (partition by ${photo.eventId} order by ${photo.createdAt} desc, ${photo.id} desc)::int`.as(
+        "rank",
+      ),
+    })
+    .from(photo)
+    .as("ranked");
+  const [events, counts, covers] = await Promise.all([
+    db().select().from(event).orderBy(desc(event.date), desc(event.createdAt)),
+    db()
+      .select({ eventId: photo.eventId, count: count() })
+      .from(photo)
+      .groupBy(photo.eventId),
+    db()
+      .select()
+      .from(ranked)
+      .where(sql`${ranked.rank} <= ${COVER_COUNT}`)
+      .orderBy(ranked.rank),
   ]);
-  const summaries = await Promise.all(
-    files.map(async ({ key }) => {
-      const event = await getJson<EventItem>(key);
-      if (!event) return null;
-      const ids = photos.get(event.id) ?? [];
-      return {
-        ...event,
-        photoCount: ids.length,
-        covers: await Promise.all(
-          ids.slice(0, COVER_COUNT).map((id) => toPhoto(event.id, id)),
-        ),
-      };
-    }),
+  return Promise.all(
+    events.map(async ({ id, title, date, location, description }) => ({
+      id,
+      title,
+      date,
+      location,
+      description,
+      photoCount: counts.find((row) => row.eventId === id)?.count ?? 0,
+      covers: await Promise.all(
+        covers
+          .filter((row) => row.eventId === id)
+          .map(async (row) => ({
+            id: row.id,
+            thumbUrl: await signedUrl(thumbKey(id, row.id)),
+          })),
+      ),
+    })),
   );
-  return summaries
-    .filter((event) => event !== null)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 }
 
-export async function saveEvent(event: EventItem) {
-  await putObject(
-    eventKey(event.id),
-    JSON.stringify(event),
-    "application/json",
+export async function createEvent(input: EventInput, user: CurrentUser) {
+  const [row] = await db()
+    .insert(event)
+    .values({ ...input, id: newId(), createdBy: user.id })
+    .returning();
+  return toEvent(row!, user);
+}
+
+export async function updateEvent(
+  id: string,
+  input: EventInput,
+  user: CurrentUser,
+) {
+  await editableEvent(id, user);
+  const [row] = await db()
+    .update(event)
+    .set(input)
+    .where(eq(event.id, id))
+    .returning();
+  if (!row) throw new NotFoundError();
+  return toEvent(row, user);
+}
+
+export async function deleteEvent(id: string, user: CurrentUser) {
+  await editableEvent(id, user);
+  const photos = await db()
+    .select({ id: photo.id })
+    .from(photo)
+    .where(eq(photo.eventId, id));
+  // Images first: if R2 fails, the event is still there and can be retried
+  await deleteObjects(
+    photos.flatMap((row) => [photoKey(id, row.id), thumbKey(id, row.id)]),
   );
-  return event;
+  await db().delete(event).where(eq(event.id, id));
 }
 
-export const createEvent = (input: EventInput) =>
-  saveEvent({
-    ...input,
-    id: randomBytes(12).toString("hex"),
-    createdAt: Date.now(),
-  });
-
-export async function deleteEvent(id: string) {
-  // The event goes first, so that no new photos are accepted for it
-  await deleteObjects([eventKey(id)]);
-  const objects = await Promise.all([
-    listObjects(`photos/${id}/`),
-    listObjects(`thumbs/${id}/`),
-  ]);
-  await deleteObjects(objects.flat().map(({ key }) => key));
-  usedBytes = undefined;
+export async function listPhotos(eventId: string, user: CurrentUser) {
+  const parent = await findEvent(eventId);
+  if (!parent) return [];
+  const rows = await db()
+    .select()
+    .from(photo)
+    .where(eq(photo.eventId, eventId))
+    .orderBy(desc(photo.createdAt), desc(photo.id));
+  return Promise.all(
+    rows.map((row) =>
+      toPhoto(row, canEdit(parent, user) || row.uploadedBy === user.id),
+    ),
+  );
 }
 
-export async function listPhotos(eventId: string) {
-  const ids = (await photoIds(`thumbs/${eventId}/`)).get(eventId) ?? [];
-  return Promise.all(ids.map((id) => toPhoto(eventId, id)));
-}
-
-/** Counted on the first upload after a start or a delete, then kept up to date */
-let usedBytes: Promise<number> | undefined;
-
-async function measure() {
-  const objects = await listObjects("");
-  return objects.reduce((sum, { size }) => sum + size, 0);
+export async function usedStorage() {
+  const [row] = await db()
+    .select({
+      bytes: sql<string>`coalesce(sum(${photo.size}::bigint + ${photo.thumbSize}), 0)`,
+    })
+    .from(photo);
+  return Number(row?.bytes);
 }
 
 export async function addPhoto(
   eventId: string,
-  photo: {
+  upload: {
     width: number;
     height: number;
     full: { data: ArrayBuffer; type: string };
     thumb: { data: ArrayBuffer; type: string };
   },
+  user: CurrentUser,
 ) {
-  const { full, thumb, width, height } = photo;
-  const bytes = full.data.byteLength + thumb.data.byteLength;
+  const { full, thumb, width, height } = upload;
+  const size = full.data.byteLength;
+  const thumbSize = thumb.data.byteLength;
 
-  usedBytes ??= measure().catch((error: unknown) => {
-    usedBytes = undefined;
-    throw error;
-  });
-  const used = await usedBytes;
-  if (used + bytes > STORAGE_LIMIT) {
-    // Count again next time, since images may have been deleted meanwhile
-    usedBytes = undefined;
+  if (!(await findEvent(eventId))) throw new NotFoundError();
+  if ((await usedStorage()) + size + thumbSize > STORAGE_LIMIT) {
     throw new StorageFullError();
   }
-  usedBytes = usedBytes?.then((total) => total + bytes);
 
-  const id = `${Date.now()}-${randomBytes(6).toString("hex")}-${width}x${height}-${full.data.byteLength}`;
-  // Lists read the thumbnails, so a photo only shows up once both are stored
-  await putObject(photoKey(eventId, id), full.data, full.type);
-  await putObject(thumbKey(eventId, id), thumb.data, thumb.type);
-  return toPhoto(eventId, id);
+  const id = newId();
+  const keys = [photoKey(eventId, id), thumbKey(eventId, id)] as const;
+  try {
+    await putObject(keys[0], full.data, full.type);
+    await putObject(keys[1], thumb.data, thumb.type);
+    const [row] = await db()
+      .insert(photo)
+      .values({
+        id,
+        eventId,
+        uploadedBy: user.id,
+        width,
+        height,
+        size,
+        thumbSize,
+      })
+      .returning();
+    return await toPhoto(row!, true);
+  } catch (error) {
+    // Do not leave images behind that no list shows
+    await deleteObjects([...keys]).catch(() => undefined);
+    throw error;
+  }
 }
 
-export async function deletePhoto(eventId: string, id: string) {
-  await deleteObjects([thumbKey(eventId, id), photoKey(eventId, id)]);
-  usedBytes = undefined;
+export async function deletePhoto(id: string, user: CurrentUser) {
+  const [row] = await db()
+    .select()
+    .from(photo)
+    .innerJoin(event, eq(photo.eventId, event.id))
+    .where(eq(photo.id, id));
+  if (!row) return;
+  if (!canEdit(row.event, user) && row.photo.uploadedBy !== user.id) {
+    throw new ForbiddenError();
+  }
+  await deleteObjects([
+    thumbKey(row.photo.eventId, id),
+    photoKey(row.photo.eventId, id),
+  ]);
+  await db().delete(photo).where(eq(photo.id, id));
 }

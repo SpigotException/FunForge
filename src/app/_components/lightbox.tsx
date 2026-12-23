@@ -18,7 +18,8 @@ type Props = {
   eventTitle: string;
   onChange: (id: string) => void;
   onClose: () => void;
-  onDelete: () => void;
+  /** Left out when the user may not delete the current photo */
+  onDelete?: () => void;
 };
 
 export function Lightbox(props: Props) {
@@ -150,14 +151,18 @@ function Viewer({
         >
           {index + 1} / {photos.length}
         </span>
-        <Button
-          variant="ghost"
-          className={controlClass}
-          onClick={onDelete}
-          aria-label="Bild löschen"
-        >
-          <Trash2Icon className="size-5" />
-        </Button>
+        {onDelete ? (
+          <Button
+            variant="ghost"
+            className={controlClass}
+            onClick={onDelete}
+            aria-label="Bild löschen"
+          >
+            <Trash2Icon className="size-5" />
+          </Button>
+        ) : (
+          <span className="size-11" />
+        )}
       </div>
 
       {index > 0 && (

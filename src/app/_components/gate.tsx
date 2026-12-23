@@ -1,25 +1,30 @@
 import { headers } from "next/headers";
 
-import { isConfigured, isSignedIn } from "~/server/auth";
-import { LoginForm } from "./login-form";
+import { type CurrentUser, getCurrentUser, isConfigured } from "~/server/auth";
+import { AuthCard } from "./auth-card";
 
-/** Asks for the site password first, if one is set. */
-export async function Gate({ children }: { children: React.ReactNode }) {
-  if (isSignedIn(await headers())) return children;
+/** Shows its children to signed-in users and the sign-in form to others. */
+export async function Gate({
+  children,
+}: {
+  children: (user: CurrentUser) => React.ReactNode;
+}) {
+  const user = await getCurrentUser(await headers());
+  if (user) return children(user);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-4 pb-24">
-      <h1 className="font-heading text-5xl font-extrabold tracking-tight">
-        FunForge
-      </h1>
-      {isConfigured() ? (
-        <LoginForm />
-      ) : (
-        <p className="text-muted-foreground">
-          Die Seite wird gerade eingerichtet. Es fehlen noch die Zugangsdaten
-          für den Speicher.
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-4 py-12">
+      <div>
+        <h1 className="font-heading text-5xl font-extrabold tracking-tight">
+          FunForge
+        </h1>
+        <p className="text-muted-foreground mt-3 text-lg">
+          {isConfigured()
+            ? "Events mit Freunden und alle Bilder dazu."
+            : "Die Seite wird gerade eingerichtet."}
         </p>
-      )}
+      </div>
+      {isConfigured() && <AuthCard />}
     </main>
   );
 }

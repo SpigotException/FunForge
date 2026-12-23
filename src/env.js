@@ -8,12 +8,14 @@ export const env = createEnv({
    */
   server: {
     NODE_ENV: z.enum(["development", "test", "production"]),
-    // Optional so that the image can be built without secrets. Until the
-    // R2 values are set, the site only shows a notice.
+    // Optional so that the image can be built without secrets. Until all of
+    // them are set, the site only shows a notice.
+    DATABASE_URL: z.string().url().optional(),
+    BETTER_AUTH_SECRET: z.string().min(32).optional(),
+    BETTER_AUTH_URL: z.string().url().optional(),
     R2_ENDPOINT: z.string().url().optional(),
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
-    SITE_PASSWORD: z.string().min(8).optional(),
   },
 
   /**
@@ -31,10 +33,12 @@ export const env = createEnv({
    */
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
+    DATABASE_URL: process.env.DATABASE_URL,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     R2_ENDPOINT: process.env.R2_ENDPOINT,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
-    SITE_PASSWORD: process.env.SITE_PASSWORD,
     // NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
   },
   /**

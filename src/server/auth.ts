@@ -1,36 +1,60 @@
 import "server-only";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { admin } from "better-auth/plugins/admin";
 
 import { env } from "~/env";
+import { MIN_PASSWORD_LENGTH } from "~/lib/types";
+import { db } from "./db";
+import * as schema from "./db/schema";
 
-export const SESSION_COOKIE = "funforge-session";
+const createAuth = () =>
+  betterAuth({
+    appName: "FunForge",
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(db(), { provider: "pg", schema }),
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+    },
+    session: { expiresIn: 60 * 60 * 24 * 60 },
+    plugins: [admin()],
+    // Nobody should be able to act in another person's name
+    disabledPaths: ["/admin/impersonate-user"],
+    telemetry: { enabled: false },
+  });
 
-/** The storage settings are there, see .env.example */
+let auth: ReturnType<typeof createAuth> | undefined;
+
+/** Created on first use, since the image is built without settings. */
+export const getAuth = () => (auth ??= createAuth());
+
+/** All settings from .env.example are there */
 export const isConfigured = () =>
-  !!(env.R2_ENDPOINT && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY);
+  !!(
+    env.DATABASE_URL &&
+    env.BETTER_AUTH_SECRET &&
+    env.BETTER_AUTH_URL &&
+    env.R2_ENDPOINT &&
+    env.R2_ACCESS_KEY_ID &&
+    env.R2_SECRET_ACCESS_KEY
+  );
 
-const digest = (value: string) =>
-  createHmac("sha256", "funforge").update(value).digest();
+export type CurrentUser = {
+  id: string;
+  name: string;
+  email: string;
+  isAdmin: boolean;
+};
 
-export const isPassword = (value: string) =>
-  !!env.SITE_PASSWORD &&
-  timingSafeEqual(digest(value), digest(env.SITE_PASSWORD));
-
-/** Changes with the password or the R2 key, which signs everyone out */
-export const sessionToken = () =>
-  createHmac("sha256", `${env.SITE_PASSWORD}:${env.R2_SECRET_ACCESS_KEY}`)
-    .update("session")
-    .digest("hex");
-
-export function isSignedIn(headers: Headers) {
-  if (!isConfigured()) return false;
-  // Without a password the site is open to everyone
-  if (!env.SITE_PASSWORD) return true;
-  const value = headers
-    .get("cookie")
-    ?.split(/;\s*/)
-    .find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`))
-    ?.slice(SESSION_COOKIE.length + 1);
-  return !!value && timingSafeEqual(digest(value), digest(sessionToken()));
+export async function getCurrentUser(
+  headers: Headers,
+): Promise<CurrentUser | null> {
+  if (!isConfigured()) return null;
+  const session = await getAuth().api.getSession({ headers });
+  if (!session) return null;
+  const { id, name, email, role } = session.user;
+  return { id, name, email, isAdmin: role === "admin" };
 }

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Installed as /etc/cron.daily/funforge-backup. Keeps the last 14 daily backups.
+# Restore: gunzip -c <file> | docker exec -i db psql -U funforge funforge
+set -euo pipefail
+umask 077
+dir=/var/backups/funforge
+file="$dir/$(date +%F).sql.gz"
+docker exec db pg_dump -U funforge --clean --if-exists funforge | gzip > "$file.tmp"
+mv "$file.tmp" "$file"
+find "$dir" -name '*.sql.gz' -mtime +14 -delete

@@ -1,0 +1,60 @@
+import { asc, count, eq, sum } from "drizzle-orm";
+
+import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
+import { db } from "~/server/db";
+import { event, photo, user } from "~/server/db/schema";
+import { STORAGE_LIMIT, usedStorage } from "~/server/events";
+
+/** Changes to accounts go through Better Auth's own admin endpoints. */
+export const adminRouter = createTRPCRouter({
+  overview: adminProcedure.query(async () => {
+    const events = db()
+      .select({ userId: event.createdBy, count: count().as("event_count") })
+      .from(event)
+      .groupBy(event.createdBy)
+      .as("events");
+    const photos = db()
+      .select({
+        userId: photo.uploadedBy,
+        count: count().as("photo_count"),
+        bytes: sum(photo.size).as("photo_bytes"),
+      })
+      .from(photo)
+      .groupBy(photo.uploadedBy)
+      .as("photos");
+    const [users, usedBytes] = await Promise.all([
+      db()
+        .select({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          banned: user.banned,
+          createdAt: user.createdAt,
+          eventCount: events.count,
+          photoCount: photos.count,
+          photoBytes: photos.bytes,
+        })
+        .from(user)
+        .leftJoin(events, eq(events.userId, user.id))
+        .leftJoin(photos, eq(photos.userId, user.id))
+        .orderBy(asc(user.createdAt)),
+      usedStorage(),
+    ]);
+    return {
+      usedBytes,
+      limitBytes: STORAGE_LIMIT,
+      users: users.map((row) => ({
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        createdAt: row.createdAt,
+        isAdmin: row.role === "admin",
+        isBanned: !!row.banned,
+        eventCount: row.eventCount ?? 0,
+        photoCount: row.photoCount ?? 0,
+        photoBytes: Number(row.photoBytes ?? 0),
+      })),
+    };
+  }),
+});

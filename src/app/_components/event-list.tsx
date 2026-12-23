@@ -10,10 +10,12 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { dayAndMonth, formatDay, formatPhotoCount } from "~/lib/format";
 import { type EventSummary } from "~/lib/types";
 import { cn } from "~/lib/utils";
+import { type CurrentUser } from "~/server/auth";
 import { api } from "~/trpc/react";
 import { EventDialog } from "./event-dialog";
+import { UserMenu } from "./user-menu";
 
-export function EventList() {
+export function EventList({ user }: { user: CurrentUser }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const events = api.event.list.useQuery();
@@ -25,12 +27,15 @@ export function EventList() {
         <span className="font-heading text-xl font-extrabold tracking-tight">
           FunForge
         </span>
-        <Button
-          className="hidden h-10 px-4 sm:inline-flex"
-          onClick={() => setCreating(true)}
-        >
-          <PlusIcon /> Event erstellen
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button
+            className="hidden h-10 px-4 sm:inline-flex"
+            onClick={() => setCreating(true)}
+          >
+            <PlusIcon /> Event erstellen
+          </Button>
+          <UserMenu user={user} />
+        </div>
       </header>
 
       <main>

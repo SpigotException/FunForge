@@ -11,9 +11,11 @@ export default async function EventPage({
   const { id } = await params;
   return (
     <Gate>
-      <Suspense>
-        <EventView id={id} />
-      </Suspense>
+      {() => (
+        <Suspense>
+          <EventView id={id} />
+        </Suspense>
+      )}
     </Gate>
   );
 }

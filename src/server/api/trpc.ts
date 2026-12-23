@@ -10,7 +10,8 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
-import { isSignedIn } from "~/server/auth";
+import { getCurrentUser } from "~/server/auth";
+import { ForbiddenError, NotFoundError } from "~/server/events";
 
 /**
  * 1. CONTEXT
@@ -104,8 +105,32 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
  */
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
-/** Procedure that needs the site password, if one is set */
-export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
-  if (!isSignedIn(ctx.headers)) throw new TRPCError({ code: "UNAUTHORIZED" });
+/** Turns the errors of the event functions into proper status codes. */
+const errorMiddleware = t.middleware(async ({ next }) => {
+  const result = await next();
+  if (!result.ok) {
+    const { cause } = result.error;
+    if (cause instanceof NotFoundError) {
+      throw new TRPCError({ code: "NOT_FOUND" });
+    }
+    if (cause instanceof ForbiddenError) {
+      throw new TRPCError({ code: "FORBIDDEN" });
+    }
+  }
+  return result;
+});
+
+/** Procedure for signed-in users */
+export const protectedProcedure = publicProcedure
+  .use(errorMiddleware)
+  .use(async ({ ctx, next }) => {
+    const user = await getCurrentUser(ctx.headers);
+    if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+    return next({ ctx: { user } });
+  });
+
+/** Procedure for admins */
+export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (!ctx.user.isAdmin) throw new TRPCError({ code: "FORBIDDEN" });
   return next();
 });

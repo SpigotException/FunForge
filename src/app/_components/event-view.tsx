@@ -154,32 +154,34 @@ export function EventView({ id }: { id: string }) {
               <ArrowLeftIcon /> Events
             </Link>
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                className="size-11"
-                aria-label="Event verwalten"
-              >
-                <EllipsisIcon className="size-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem
-                className="h-10"
-                onSelect={() => setEditing(true)}
-              >
-                <PencilIcon /> Bearbeiten
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="h-10"
-                variant="destructive"
-                onSelect={() => setDeletingEvent(true)}
-              >
-                <Trash2Icon /> Event löschen
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {event.data.canEdit && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="size-11"
+                  aria-label="Event verwalten"
+                >
+                  <EllipsisIcon className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem
+                  className="h-10"
+                  onSelect={() => setEditing(true)}
+                >
+                  <PencilIcon /> Bearbeiten
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="h-10"
+                  variant="destructive"
+                  onSelect={() => setDeletingEvent(true)}
+                >
+                  <Trash2Icon /> Event löschen
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </header>
 
         <main>
@@ -304,7 +306,9 @@ export function EventView({ id }: { id: string }) {
           eventTitle={event.data.title}
           onChange={showPhoto}
           onClose={closePhoto}
-          onDelete={() => setDeletingPhoto(true)}
+          onDelete={
+            current.canDelete ? () => setDeletingPhoto(true) : undefined
+          }
         />
       )}
 
@@ -331,9 +335,7 @@ export function EventView({ id }: { id: string }) {
         title="Bild löschen?"
         description="Das Bild wird endgültig aus diesem Event gelöscht."
         action="Bild löschen"
-        onConfirm={() =>
-          current && deletePhoto.mutate({ eventId: id, id: current.id })
-        }
+        onConfirm={() => current && deletePhoto.mutate({ id: current.id })}
       />
     </div>
   );
