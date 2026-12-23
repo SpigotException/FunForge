@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-export const MIN_PASSWORD_LENGTH = 8;
-
 export const eventInput = z.object({
   title: z.string().trim().min(1).max(80),
   /** Calendar day as YYYY-MM-DD */

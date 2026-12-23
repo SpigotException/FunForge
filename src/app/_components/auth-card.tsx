@@ -1,99 +1,65 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { authClient, authMessage } from "~/lib/auth-client";
-import { MIN_PASSWORD_LENGTH } from "~/lib/types";
-import { FormField } from "./form-field";
 
+/** Sign-in and sign-up both happen on Zitadel's pages. */
 export function AuthCard() {
+  // Set when Zitadel sends somebody back who may not come in
+  const returned = useSearchParams().get("error");
+  const [error, setError] = useState(
+    returned ? authMessage({ code: returned }) : undefined,
+  );
+  const [pending, setPending] = useState(false);
+
+  const start = async (isNew: boolean) => {
+    setPending(true);
+    setError(undefined);
+    const result = await authClient.signIn
+      .social({
+        provider: "zitadel",
+        callbackURL: "/",
+        errorCallbackURL: "/",
+        additionalParams: isNew ? { prompt: "create" } : undefined,
+      })
+      .catch(() => ({ error: {} }));
+    if (result.error) {
+      setError(authMessage(result.error));
+      setPending(false);
+    }
+  };
+
   return (
     <Card>
-      <CardContent>
-        <Tabs defaultValue="sign-in" className="gap-6">
-          <TabsList className="w-full group-data-horizontal/tabs:h-11">
-            <TabsTrigger value="sign-in">Anmelden</TabsTrigger>
-            <TabsTrigger value="sign-up">Konto erstellen</TabsTrigger>
-          </TabsList>
-          <TabsContent value="sign-in">
-            <AuthForm mode="sign-in" />
-          </TabsContent>
-          <TabsContent value="sign-up">
-            <AuthForm mode="sign-up" />
-          </TabsContent>
-        </Tabs>
+      <CardContent className="grid gap-3">
+        {error && (
+          <p role="alert" className="text-destructive mb-1 text-sm">
+            {error}
+          </p>
+        )}
+        <Button
+          className="h-11"
+          disabled={pending}
+          onClick={() => void start(false)}
+        >
+          Anmelden
+        </Button>
+        <Button
+          variant="outline"
+          className="h-11"
+          disabled={pending}
+          onClick={() => void start(true)}
+        >
+          Konto erstellen
+        </Button>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Du wirst zur sicheren Anmeldung bei Zitadel weitergeleitet.
+        </p>
       </CardContent>
     </Card>
-  );
-}
-
-function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
-  const router = useRouter();
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-  const isNew = mode === "sign-up";
-
-  const submit = (data: FormData) =>
-    startTransition(async () => {
-      setError(undefined);
-      const text = (name: string) => data.get(name) as string;
-      const email = text("email").trim();
-      const password = text("password");
-      const result = isNew
-        ? await authClient.signUp.email({
-            name: text("name").trim(),
-            email,
-            password,
-          })
-        : await authClient.signIn.email({ email, password });
-      if (result.error) setError(authMessage(result.error));
-      else router.refresh();
-    });
-
-  return (
-    <form
-      className="grid gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit(new FormData(event.currentTarget));
-      }}
-    >
-      {isNew && (
-        <FormField
-          label="Name"
-          name="name"
-          autoComplete="name"
-          maxLength={60}
-          pattern=".*\S.*"
-        />
-      )}
-      <FormField
-        label="E-Mail"
-        name="email"
-        type="email"
-        autoComplete="email"
-      />
-      <FormField
-        label="Passwort"
-        name="password"
-        type="password"
-        autoComplete={isNew ? "new-password" : "current-password"}
-        minLength={isNew ? MIN_PASSWORD_LENGTH : undefined}
-        maxLength={128}
-        hint={isNew ? `Mindestens ${MIN_PASSWORD_LENGTH} Zeichen` : undefined}
-      />
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-      <Button type="submit" className="h-11" disabled={pending}>
-        {isNew ? "Konto erstellen" : "Anmelden"}
-      </Button>
-    </form>
   );
 }

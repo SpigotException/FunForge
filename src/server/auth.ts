@@ -3,9 +3,9 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin } from "better-auth/plugins/admin";
+import { genericOAuth } from "better-auth/plugins/generic-oauth";
 
 import { env } from "~/env";
-import { MIN_PASSWORD_LENGTH } from "~/lib/types";
 import { db } from "./db";
 import * as schema from "./db/schema";
 
@@ -15,14 +15,39 @@ const createAuth = () =>
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db(), { provider: "pg", schema }),
-    emailAndPassword: {
-      enabled: true,
-      minPasswordLength: MIN_PASSWORD_LENGTH,
-    },
     session: { expiresIn: 60 * 60 * 24 * 60 },
-    plugins: [admin()],
-    // Nobody should be able to act in another person's name
-    disabledPaths: ["/admin/impersonate-user"],
+    plugins: [
+      admin(),
+      genericOAuth({
+        config: [
+          {
+            providerId: "zitadel",
+            discoveryUrl: `${env.ZITADEL_ISSUER?.replace(/\/$/, "")}/.well-known/openid-configuration`,
+            clientId: env.ZITADEL_CLIENT_ID!,
+            // PKCE takes the place of a client secret
+            pkce: true,
+            tokenEndpointAuth: { method: "none" },
+            scopes: ["openid", "profile", "email"],
+            requireIdTokenVerification: true,
+            requireEmailVerification: true,
+            // Takes over a changed name or address at the next sign-in
+            overrideUserInfo: true,
+          },
+        ],
+      }),
+    ],
+    // Nobody may act in another person's name, and accounts and passwords
+    // only exist at Zitadel
+    disabledPaths: [
+      "/admin/impersonate-user",
+      "/admin/create-user",
+      "/admin/set-user-password",
+    ],
+    // The default of 3 in 10 seconds would lock out friends on the same Wi-Fi.
+    // Guessing passwords is only possible at Zitadel, which has its own limits.
+    rateLimit: {
+      customRules: { "/sign-in/social": { window: 10, max: 30 } },
+    },
     telemetry: { enabled: false },
   });
 
@@ -37,6 +62,8 @@ export const isConfigured = () =>
     env.DATABASE_URL &&
     env.BETTER_AUTH_SECRET &&
     env.BETTER_AUTH_URL &&
+    env.ZITADEL_ISSUER &&
+    env.ZITADEL_CLIENT_ID &&
     env.R2_ENDPOINT &&
     env.R2_ACCESS_KEY_ID &&
     env.R2_SECRET_ACCESS_KEY

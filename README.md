@@ -40,6 +40,8 @@ Every push to `main` is linted and built into a Docker image by GitHub Actions (
 - Database changes: edit `src/server/db/schema.ts`, run `bunx drizzle-kit generate` and commit the new file in `drizzle/`. The app applies it when it starts.
 - After changing files in `deploy/`, install them on the server by hand.
 
+- Sign-in and sign-up run on Zitadel Cloud, which holds the passwords. `ZITADEL_ISSUER` and `ZITADEL_CLIENT_ID` come from the application there (see `.env.example`).
+
 The first admin is set on the server, every further one on the page `/admin`:
 
 ```bash

@@ -4,7 +4,6 @@ import {
   ArrowLeftIcon,
   BanIcon,
   EllipsisIcon,
-  KeyRoundIcon,
   SearchIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
@@ -18,13 +17,6 @@ import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "~/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,11 +36,9 @@ import {
 } from "~/components/ui/table";
 import { authClient, authMessage } from "~/lib/auth-client";
 import { formatBytes, formatPhotoCount, initials } from "~/lib/format";
-import { MIN_PASSWORD_LENGTH } from "~/lib/types";
 import { type CurrentUser } from "~/server/auth";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
-import { FormField } from "./form-field";
 import { UserMenu } from "./user-menu";
 
 type User = RouterOutputs["admin"]["overview"]["users"][number];
@@ -60,27 +50,15 @@ export function UserAdmin({ user: me }: { user: CurrentUser }) {
   const utils = api.useUtils();
   const overview = api.admin.overview.useQuery();
   const [search, setSearch] = useState("");
-  const [settingPassword, setSettingPassword] = useState<User>();
   const [deleting, setDeleting] = useState<User>();
 
-  /** Runs account changes in order and stops at the first that fails. */
-  const run = async (
-    done: string,
-    ...steps: (() => Promise<AuthResult>)[]
-  ): Promise<boolean> => {
+  const run = async (done: string, change: () => Promise<AuthResult>) => {
     try {
-      for (const step of steps) {
-        const { error } = await step();
-        if (error) {
-          toast.error(authMessage(error));
-          return false;
-        }
-      }
-      toast.success(done);
-      return true;
+      const { error } = await change();
+      if (error) toast.error(authMessage(error));
+      else toast.success(done);
     } catch {
       toast.error("Das hat nicht geklappt. Prüfe deine Verbindung.");
-      return false;
     } finally {
       void utils.admin.overview.invalidate();
     }
@@ -108,7 +86,6 @@ export function UserAdmin({ user: me }: { user: CurrentUser }) {
             ? authClient.admin.unbanUser({ userId: user.id })
             : authClient.admin.banUser({ userId: user.id }),
       ),
-    setPassword: setSettingPassword,
     delete: setDeleting,
   };
 
@@ -243,62 +220,11 @@ export function UserAdmin({ user: me }: { user: CurrentUser }) {
         )}
       </main>
 
-      <Dialog
-        open={!!settingPassword}
-        onOpenChange={(open) => !open && setSettingPassword(undefined)}
-      >
-        <DialogContent className="p-5 sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold">
-              Neues Passwort setzen
-            </DialogTitle>
-            <DialogDescription>
-              Für {settingPassword?.name}. Gib das Passwort persönlich weiter.
-              Alle Geräte werden abgemeldet.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="grid gap-4"
-            onSubmit={(submit) => {
-              submit.preventDefault();
-              const user = settingPassword;
-              if (!user) return;
-              const data = new FormData(submit.currentTarget);
-              const newPassword = data.get("password") as string;
-              void run(
-                `Neues Passwort für ${user.name} gesetzt`,
-                () =>
-                  authClient.admin.setUserPassword({
-                    userId: user.id,
-                    newPassword,
-                  }),
-                () => authClient.admin.revokeUserSessions({ userId: user.id }),
-              ).then((ok) => ok && setSettingPassword(undefined));
-            }}
-          >
-            {/* Readable on purpose, since the admin has to pass it on */}
-            <FormField
-              label="Neues Passwort"
-              name="password"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              minLength={MIN_PASSWORD_LENGTH}
-              maxLength={128}
-              hint={`Mindestens ${MIN_PASSWORD_LENGTH} Zeichen`}
-            />
-            <Button type="submit" className="h-11">
-              Passwort setzen
-            </Button>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       <ConfirmDelete
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(undefined)}
         title="Konto löschen?"
-        description={`Das Konto von ${deleting?.name} wird endgültig gelöscht. Events und Bilder bleiben erhalten.`}
+        description={`Das Konto von ${deleting?.name} wird hier gelöscht, bei Zitadel bleibt es bestehen. Events und Bilder bleiben erhalten. Wer nicht mehr reinkommen soll, muss gesperrt werden.`}
         action="Konto löschen"
         onConfirm={() => {
           const user = deleting;
@@ -345,10 +271,7 @@ function Actions({
   actions,
 }: {
   user: User;
-  actions: Record<
-    "setRole" | "setBanned" | "setPassword" | "delete",
-    (user: User) => void
-  >;
+  actions: Record<"setRole" | "setBanned" | "delete", (user: User) => void>;
 }) {
   return (
     <DropdownMenu>
@@ -368,12 +291,6 @@ function Actions({
         >
           {user.isAdmin ? <ShieldOffIcon /> : <ShieldCheckIcon />}
           {user.isAdmin ? "Adminrechte entziehen" : "Zum Admin machen"}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="h-10"
-          onSelect={() => actions.setPassword(user)}
-        >
-          <KeyRoundIcon /> Neues Passwort setzen
         </DropdownMenuItem>
         <DropdownMenuItem
           className="h-10"
