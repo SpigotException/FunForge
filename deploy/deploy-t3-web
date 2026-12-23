@@ -1,23 +1,24 @@
 #!/bin/bash
-# Installed as /usr/local/bin/deploy-t3-web. Only command the deploy key may run.
-# Reads a release tarball on stdin, activates it, and rolls back if it is unhealthy.
+# Installed as /usr/local/bin/deploy-t3-web and run as root through sudo.
+# Only command the deploy key may run. Reads a gzipped Docker image on stdin,
+# starts it, and rolls back if it does not answer.
 set -euo pipefail
-umask 022
-base=/srv/t3-web
-exec 9>"$base/.lock"
+exec 9>/run/lock/deploy-t3-web.lock
 flock -w 120 9
 
-rel="$base/releases/$(date -u +%Y%m%d%H%M%S)-$$"
-mkdir "$rel"
-trap 'rm -rf "$rel"' ERR
-tar -xzf - -C "$rel" --no-same-owner
-test -x "$rel/node" && test -f "$rel/server.js"
+loaded=$(gunzip -c | docker load)
+image=$(sed -n 's/^Loaded image: //p' <<<"$loaded")
+if ! [[ $image =~ ^t3-web:[0-9a-f]{40}$ ]]; then
+  echo "Unexpected image: $loaded" >&2
+  exit 1
+fi
 
-previous=$(readlink "$base/current" || true)
-activate() {
-  ln -sfn "$1" "$base/current.new"
-  mv -T "$base/current.new" "$base/current"
-  sudo -n /usr/bin/systemctl restart t3-web.service
+previous=$(docker inspect -f '{{.Config.Image}}' t3-web 2>/dev/null || true)
+start() {
+  docker rm -f t3-web >/dev/null 2>&1 || true
+  docker run -d --name t3-web --restart unless-stopped -p 8000:8000 \
+    --memory 600m --cap-drop ALL --security-opt no-new-privileges \
+    --log-opt max-size=10m --log-opt max-file=3 "$1" >/dev/null
 }
 healthy() {
   for _ in $(seq 30); do
@@ -27,17 +28,18 @@ healthy() {
   return 1
 }
 
-if activate "$rel" && healthy; then
-  echo "Deployed $(basename "$rel")"
+if start "$image" && healthy; then
+  echo "Deployed $image"
 else
-  echo "Release is unhealthy" >&2
+  echo "$image is unhealthy" >&2
+  docker logs --tail 50 t3-web >&2 || true
   if [ -n "$previous" ]; then
-    echo "Rolling back to $(basename "$previous")" >&2
-    activate "$previous" || true
+    echo "Rolling back to $previous" >&2
+    start "$previous"
   fi
-  rm -rf "$rel"
   exit 1
 fi
 
-# Keep the three newest releases.
-ls -1d "$base"/releases/* | sort -r | tail -n +4 | xargs -r rm -rf --
+# Keep only the running and the previous image.
+docker images t3-web --format '{{.Repository}}:{{.Tag}}' |
+  grep -vxF -e "$image" -e "${previous:-$image}" | xargs -r docker rmi >/dev/null || true

@@ -23,18 +23,18 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run lint
-      - run: bun run build
-      - name: Package release
+      - name: Build image
+        run: docker build -t "t3-web:${{ github.sha }}" .
+      - name: Smoke test
         run: |
-          cp -R public .next/standalone/public
-          cp -R .next/static .next/standalone/.next/static
-          # Ship the Node binary too, so the server needs no Node install.
-          cp "$(command -v node)" .next/standalone/node
-          tar -C .next/standalone -czf release.tar.gz .
+          docker run -d --name smoke -p 8000:8000 "t3-web:${{ github.sha }}"
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8000/
+      - name: Export image
+        run: docker save "t3-web:${{ github.sha }}" | gzip > image.tar.gz
       - uses: actions/upload-artifact@v7
         with:
-          name: release
-          path: release.tar.gz
+          name: image
+          path: image.tar.gz
           retention-days: 7
 
   deploy:
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: release
+          name: image
       - name: Deploy over SSH
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -59,10 +59,10 @@ jobs:
           fi
           install -m 600 /dev/null key
           printf '%s\n' "$DEPLOY_SSH_KEY" > key
-          # The key is limited on the server to deploy/deploy-t3-web, which reads the release from stdin.
+          # The key is limited on the server to deploy/deploy-t3-web, which reads the image from stdin.
           ssh -i key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts \
-            deploy@138.2.134.204 < release.tar.gz
+            deploy@138.2.134.204 < image.tar.gz
       - name: Remove key
         if: always()
         run: rm -f key

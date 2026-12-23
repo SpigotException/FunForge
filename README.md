@@ -30,8 +30,8 @@ Follow our deployment guides for [Vercel](https://create.t3.gg/en/deployment/ver
 
 ## Deployment
 
-Every push to `main` is linted and built by GitHub Actions (`.github/workflows/ci-cd.yml`) and then deployed over SSH. The app runs as the systemd service `t3-web` on port 8000. If a release does not answer, the server switches back to the previous one.
+Every push to `main` is linted and built into a Docker image by GitHub Actions (`.github/workflows/ci-cd.yml`) and then sent to the server over SSH, without a registry. The app runs as the container `t3-web` on port 8000. If a new image does not answer, the server switches back to the previous one.
 
 - `deploy/setup-server.sh` prepares a new server once.
 - The repository secret `DEPLOY_SSH_KEY` holds the private deploy key. That key can only run `deploy/deploy-t3-web`.
-- Logs: `journalctl -u t3-web` on the server.
+- Logs: `sudo docker logs t3-web` on the server.
