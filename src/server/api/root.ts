@@ -4,6 +4,7 @@ import { groupRouter } from "~/server/api/routers/group";
 import { notificationRouter } from "~/server/api/routers/notification";
 import { peopleRouter } from "~/server/api/routers/people";
 import { photoRouter } from "~/server/api/routers/photo";
+import { shareRouter } from "~/server/api/routers/share";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 
 /**
@@ -18,6 +19,7 @@ export const appRouter = createTRPCRouter({
   notification: notificationRouter,
   people: peopleRouter,
   photo: photoRouter,
+  share: shareRouter,
 });
 
 // export type definition of API

@@ -74,8 +74,14 @@ export type EventInput = z.infer<typeof eventInput>;
 
 export type EventItem = EventInput & {
   id: string;
-  /** The creator and admins may edit and delete the event */
+  /** The creator and admins */
   canEdit: boolean;
+  /** The same people, but only admins once the event had a link */
+  canDelete: boolean;
+  /** Only admins may make an event private that had a link */
+  mustStayPublic: boolean;
+  /** Last part of the link for people without an account, if there is one */
+  shareToken: string | null;
 };
 
 export type Photo = {
@@ -87,9 +93,15 @@ export type Photo = {
   /** Signed links, valid for at least 12 hours */
   url: string;
   thumbUrl: string;
-  /** The uploader, the event's creator and admins may delete the photo */
+  /**
+   * The uploader, the event's creator and admins may delete the photo, but
+   * only admins once the event had a link.
+   */
   canDelete: boolean;
 };
+
+/** What people without an account see through a link */
+export type SharedEvent = Omit<EventInput, "isPrivate"> & { photos: Photo[] };
 
 export type EventSummary = EventInput & {
   id: string;

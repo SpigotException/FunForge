@@ -15,12 +15,14 @@ export function PhotoGrid({
   title,
   param = "bild",
   onDeleted,
+  isGuest,
 }: {
   photos: Photo[];
   title: string;
   /** Name in the URL, has to differ between two grids on one page */
   param?: string;
-  onDeleted: (id: string) => void;
+  onDeleted?: (id: string) => void;
+  isGuest?: boolean;
 }) {
   const utils = api.useUtils();
   const [deleting, setDeleting] = useState(false);
@@ -50,7 +52,7 @@ export function PhotoGrid({
       const neighbour = photos[position + 1] ?? photos[position - 1];
       if (neighbour) show(neighbour.id);
       else close();
-      onDeleted(id);
+      onDeleted?.(id);
       void utils.event.list.invalidate();
     },
     onError: () => toast.error("Das Bild konnte nicht gelöscht werden."),
@@ -84,6 +86,7 @@ export function PhotoGrid({
           photos={photos}
           currentId={current.id}
           title={title}
+          isGuest={isGuest}
           onChange={show}
           onClose={close}
           onDelete={current.canDelete ? () => setDeleting(true) : undefined}

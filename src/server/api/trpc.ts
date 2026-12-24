@@ -120,14 +120,15 @@ const errorMiddleware = t.middleware(async ({ next }) => {
   return result;
 });
 
+/** Procedure that also works without an account */
+export const guestProcedure = publicProcedure.use(errorMiddleware);
+
 /** Procedure for signed-in users */
-export const protectedProcedure = publicProcedure
-  .use(errorMiddleware)
-  .use(async ({ ctx, next }) => {
-    const user = await getCurrentUser(ctx.headers);
-    if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
-    return next({ ctx: { user } });
-  });
+export const protectedProcedure = guestProcedure.use(async ({ ctx, next }) => {
+  const user = await getCurrentUser(ctx.headers);
+  if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+  return next({ ctx: { user } });
+});
 
 /** Procedure for admins */
 export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {

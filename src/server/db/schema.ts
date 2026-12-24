@@ -98,6 +98,12 @@ export const event = pgTable("event", {
   description: text("description").notNull(),
   /** Only for its creator, the people marked on it and its groups */
   isPrivate: boolean("is_private").notNull().default(true),
+  /**
+   * Last part of the link for people without an account. It stays when the
+   * link is turned off, since from then on only admins may delete.
+   */
+  shareToken: text("share_token").unique(),
+  isShared: boolean("is_shared").notNull().default(false),
   /** Empty once the account is deleted. Then only admins can change it. */
   createdBy: text("created_by").references(() => user.id, {
     onDelete: "set null",

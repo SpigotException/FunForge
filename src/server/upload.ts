@@ -3,7 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { NotFoundError, StorageFullError } from "./events";
+import { NotFoundError, type PhotoUpload, StorageFullError } from "./events";
 
 /** An image that the device has already compressed */
 export const imageFile = (maxBytes: number) =>
@@ -15,6 +15,29 @@ export const imageFile = (maxBytes: number) =>
 export const readImage = async (blob: Blob) => ({
   data: await blob.arrayBuffer(),
   type: blob.type,
+});
+
+const MAX_FULL = 8_000_000;
+const MAX_THUMB = 1_000_000;
+export const MAX_PHOTO_FORM = MAX_FULL + MAX_THUMB;
+
+export const photoForm = z.object({
+  full: imageFile(MAX_FULL),
+  thumb: imageFile(MAX_THUMB),
+  width: z.coerce.number().int().min(1).max(10_000),
+  height: z.coerce.number().int().min(1).max(10_000),
+});
+
+export const readPhoto = async ({
+  full,
+  thumb,
+  width,
+  height,
+}: z.output<typeof photoForm>): Promise<PhotoUpload> => ({
+  width,
+  height,
+  full: await readImage(full),
+  thumb: await readImage(thumb),
 });
 
 export const fail = (status: number) => new NextResponse(null, { status });

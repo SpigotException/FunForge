@@ -19,6 +19,8 @@ type Props = {
   title: string;
   onChange: (id: string) => void;
   onClose: () => void;
+  /** Leaves out comments and likes, which need an account */
+  isGuest?: boolean;
   /** Left out when the user may not delete the current photo */
   onDelete?: () => void;
 };
@@ -51,6 +53,7 @@ function Viewer({
   onChange,
   onClose,
   onDelete,
+  isGuest,
 }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const [showComments, setShowComments] = useState(false);
@@ -192,12 +195,14 @@ function Viewer({
         )}
       </div>
 
-      <PhotoSocial
-        key={currentId}
-        photoId={currentId}
-        open={showComments}
-        onToggle={() => setShowComments((value) => !value)}
-      />
+      {!isGuest && (
+        <PhotoSocial
+          key={currentId}
+          photoId={currentId}
+          open={showComments}
+          onToggle={() => setShowComments((value) => !value)}
+        />
+      )}
     </>
   );
 }

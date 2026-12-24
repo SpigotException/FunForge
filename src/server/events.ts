@@ -37,15 +37,24 @@ const thumbKey = (eventId: string, id: string) => `thumbs/${eventId}/${id}`;
 export const canEdit = (row: typeof event.$inferSelect, user: CurrentUser) =>
   user.isAdmin || row.createdBy === user.id;
 
+/** Once a public event had a link, only admins may delete it or its photos. */
+const isAdminOnly = (row: typeof event.$inferSelect) =>
+  !!row.shareToken && !row.isPrivate;
+
+const canDeleteEvent = (row: typeof event.$inferSelect, user: CurrentUser) =>
+  isAdminOnly(row) ? user.isAdmin : canEdit(row, user);
+
 export const photoThumbUrl = (eventId: string, id: string) =>
   signedUrl(thumbKey(eventId, id));
 
 const canDeletePhoto = (
   row: { photo: typeof photo.$inferSelect; event: typeof event.$inferSelect },
   user: CurrentUser,
-) => canEdit(row.event, user) || row.photo.uploadedBy === user.id;
+) =>
+  canDeleteEvent(row.event, user) ||
+  (!isAdminOnly(row.event) && row.photo.uploadedBy === user.id);
 
-const toEvent = (
+export const toEvent = (
   row: typeof event.$inferSelect,
   user: CurrentUser,
 ): EventItem => ({
@@ -56,9 +65,12 @@ const toEvent = (
   description: row.description,
   isPrivate: row.isPrivate,
   canEdit: canEdit(row, user),
+  canDelete: canDeleteEvent(row, user),
+  mustStayPublic: isAdminOnly(row) && !user.isAdmin,
+  shareToken: row.isShared && !row.isPrivate ? row.shareToken : null,
 });
 
-async function toPhoto(
+export async function toPhoto(
   row: typeof photo.$inferSelect,
   canDelete: boolean,
 ): Promise<Photo> {
@@ -185,10 +197,15 @@ export async function updateEvent(
   input: EventInput,
   user: CurrentUser,
 ) {
-  await findEditableEvent(id, user);
+  const parent = await findEditableEvent(id, user);
+  // Otherwise the creator could delete everything after making it private
+  if (input.isPrivate && isAdminOnly(parent) && !user.isAdmin) {
+    throw new ForbiddenError();
+  }
   const [row] = await db()
     .update(event)
-    .set(input)
+    // The link does not come back by itself when the event is public again
+    .set({ ...input, ...(input.isPrivate && { isShared: false }) })
     .where(eq(event.id, id))
     .returning();
   if (!row) throw new NotFoundError();
@@ -196,7 +213,8 @@ export async function updateEvent(
 }
 
 export async function deleteEvent(id: string, user: CurrentUser) {
-  await findEditableEvent(id, user);
+  const parent = await findEditableEvent(id, user);
+  if (!canDeleteEvent(parent, user)) throw new ForbiddenError();
   const photos = await db()
     .select({ id: photo.id })
     .from(photo)
@@ -256,22 +274,21 @@ export async function requireStorage(bytes: number) {
   }
 }
 
-export async function addPhoto(
+export type PhotoUpload = {
+  width: number;
+  height: number;
+  full: { data: ArrayBuffer; type: string };
+  thumb: { data: ArrayBuffer; type: string };
+};
+
+/** The caller has checked that somebody may add photos to the event. */
+export async function storePhoto(
   eventId: string,
-  upload: {
-    width: number;
-    height: number;
-    onPage: boolean;
-    full: { data: ArrayBuffer; type: string };
-    thumb: { data: ArrayBuffer; type: string };
-  },
-  user: CurrentUser,
+  { full, thumb, width, height }: PhotoUpload,
+  origin: { uploadedBy: string | null; onPage: boolean },
 ) {
-  const { full, thumb, width, height, onPage } = upload;
   const size = full.data.byteLength;
   const thumbSize = thumb.data.byteLength;
-
-  await findEvent(eventId, user);
   await requireStorage(size + thumbSize);
 
   const id = newId();
@@ -281,23 +298,28 @@ export async function addPhoto(
     await putObject(keys[1], thumb.data, thumb.type);
     const [row] = await db()
       .insert(photo)
-      .values({
-        id,
-        eventId,
-        uploadedBy: user.id,
-        width,
-        height,
-        size,
-        thumbSize,
-        onPage,
-      })
+      .values({ ...origin, id, eventId, width, height, size, thumbSize })
       .returning();
-    return await toPhoto(row!, true);
+    return row!;
   } catch (error) {
     // Do not leave images behind that no list shows
     await deleteObjects([...keys]).catch(() => undefined);
     throw error;
   }
+}
+
+export async function addPhoto(
+  eventId: string,
+  upload: PhotoUpload,
+  onPage: boolean,
+  user: CurrentUser,
+) {
+  const parent = await findEvent(eventId, user);
+  const row = await storePhoto(eventId, upload, {
+    uploadedBy: user.id,
+    onPage,
+  });
+  return toPhoto(row, canDeletePhoto({ photo: row, event: parent }, user));
 }
 
 export async function deletePhoto(id: string, user: CurrentUser) {
