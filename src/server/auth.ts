@@ -8,7 +8,7 @@ import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { env } from "~/env";
 import { db } from "./db";
 import * as schema from "./db/schema";
-import { avatarUrl, deleteAvatarFile } from "./people";
+import { avatarUrl, deleteAvatarFile, personCode } from "./people";
 
 const createAuth = () =>
   betterAuth({
@@ -61,6 +61,8 @@ const createAuth = () =>
       "/admin/set-user-password",
       "/admin/update-user",
       "/admin/list-user-sessions",
+      // Names come from Zitadel
+      "/update-user",
     ],
     // The default of 3 in 10 seconds would lock out friends on the same Wi-Fi.
     // Guessing passwords is only possible at Zitadel, which has its own limits.
@@ -93,6 +95,7 @@ export type CurrentUser = {
   name: string;
   email: string;
   isAdmin: boolean;
+  code: string;
   avatarUrl: string | null;
 };
 
@@ -108,6 +111,7 @@ export async function getCurrentUser(
     name,
     email,
     isAdmin: role === "admin",
+    code: personCode(id),
     avatarUrl: await avatarUrl(id, avatar),
   };
 }

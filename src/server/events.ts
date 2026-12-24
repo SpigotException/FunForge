@@ -20,6 +20,7 @@ import {
   photo,
   user as userTable,
 } from "./db/schema";
+import { dropLostPhotoTags } from "./people";
 import { deleteObjects, putObject, signedUrl } from "./r2";
 
 /** R2 is free up to 10 GB */
@@ -202,13 +203,29 @@ export async function updateEvent(
   if (input.isPrivate && isAdminOnly(parent) && !user.isAdmin) {
     throw new ForbiddenError();
   }
-  const [row] = await db()
-    .update(event)
-    // The link does not come back by itself when the event is public again
-    .set({ ...input, ...(input.isPrivate && { isShared: false }) })
-    .where(eq(event.id, id))
-    .returning();
-  if (!row) throw new NotFoundError();
+  const row = await db().transaction(async (tx) => {
+    const [saved] = await tx
+      .update(event)
+      // The link does not come back by itself when the event is public again
+      .set({ ...input, ...(input.isPrivate && { isShared: false }) })
+      .where(eq(event.id, id))
+      .returning();
+    if (!saved) throw new NotFoundError();
+    if (input.isPrivate && !parent.isPrivate) {
+      // Everybody may mark people on a public event, also themselves. From now
+      // on a mark gives access, so only those by the creator stay.
+      await tx
+        .delete(eventTag)
+        .where(
+          and(
+            eq(eventTag.eventId, id),
+            sql`${eventTag.taggedBy} is distinct from ${parent.createdBy}`,
+          ),
+        );
+      await dropLostPhotoTags(tx, [id]);
+    }
+    return saved;
+  });
   return toEvent(row, user);
 }
 

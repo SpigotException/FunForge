@@ -155,6 +155,10 @@ function EventForm({
             {event?.mustStayPublic
               ? "Es hatte einen Link zum Teilen, deshalb können es nur Admins privat machen."
               : "Alle mit Konto sehen es, und du kannst einen Link teilen. Sonst nur du und die Leute und Gruppen, die du hinzufügst."}
+            {event &&
+              !event.isPrivate &&
+              !event.mustStayPublic &&
+              " Stellst du es auf privat, bleiben nur Leute drin, die der Ersteller markiert hat."}
           </p>
         </div>
         <Switch

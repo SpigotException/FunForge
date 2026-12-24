@@ -81,6 +81,10 @@ export function Profile({ id, user }: { id: string; user: CurrentUser }) {
               <h1 className="font-heading text-3xl font-extrabold tracking-tight wrap-anywhere sm:text-5xl">
                 {profile.data.person.name}
               </h1>
+              <p className="text-muted-foreground mt-1">
+                {profile.data.isMe ? "Deine Kennung: " : "Kennung: "}
+                {profile.data.person.code}
+              </p>
               {profile.data.isMe && (
                 <AvatarButtons hasAvatar={!!profile.data.person.avatarUrl} />
               )}

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import {
   and,
   asc,
@@ -47,6 +49,15 @@ const avatarKey = (userId: string, id: string) => `avatars/${userId}/${id}`;
 export const avatarUrl = async (userId: string, avatar?: string | null) =>
   avatar ? signedUrl(avatarKey(userId, avatar)) : null;
 
+/**
+ * Names can be chosen freely, so everybody also gets a code that they cannot
+ * change. It comes from the account's id.
+ */
+export const personCode = (userId: string) => {
+  const code = createHash("sha256").update(userId).digest("hex").slice(0, 8);
+  return `${code.slice(0, 4)}-${code.slice(4)}`.toUpperCase();
+};
+
 export const personColumns = {
   id: user.id,
   name: user.name,
@@ -60,6 +71,7 @@ export const toPerson = async (row: {
 }): Promise<Person> => ({
   id: row.id,
   name: row.name,
+  code: personCode(row.id),
   avatarUrl: await avatarUrl(row.id, row.avatar),
 });
 

@@ -106,7 +106,14 @@ function Picker({ tags, eventId, onToggle, groups }: Props) {
                 onSelect={() => onToggle(person.id, !tag, person)}
               >
                 <PersonAvatar person={person} />
-                <span className="truncate font-medium">{person.name}</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    {person.name}
+                  </span>
+                  <span className="text-muted-foreground block text-sm">
+                    {person.code}
+                  </span>
+                </span>
                 {tag && <CheckIcon className="ml-auto size-5" />}
               </CommandItem>
             );

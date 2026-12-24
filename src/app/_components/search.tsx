@@ -100,7 +100,14 @@ function Results({ onDone }: { onDone: () => void }) {
                 onSelect={() => go(`/u/${person.id}`)}
               >
                 <PersonAvatar person={person} />
-                <span className="truncate font-medium">{person.name}</span>
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    {person.name}
+                  </span>
+                  <span className="text-muted-foreground block text-sm">
+                    {person.code}
+                  </span>
+                </span>
               </CommandItem>
             ))}
           </CommandGroup>

@@ -4,7 +4,7 @@ import { AwsClient } from "aws4fetch";
 
 import { env } from "~/env";
 
-const LINK_WINDOW_MS = 12 * 60 * 60 * 1000;
+const LINK_WINDOW_MS = 30 * 60 * 1000;
 
 let cached: { client: AwsClient; base: string } | undefined;
 
@@ -85,7 +85,8 @@ export async function deleteObjects(keys: string[]) {
 
 /**
  * Read link to a private object. The signing time is rounded, so the link
- * stays the same for 12 hours and the browser can cache the image.
+ * stays the same for half an hour and the browser can cache the image. It works
+ * for 30 to 60 minutes, so pages load new links in time (see query-client.ts).
  */
 export async function signedUrl(key: string) {
   const { client, base } = r2();

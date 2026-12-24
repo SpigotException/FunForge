@@ -62,11 +62,12 @@ export function EventPeople({ event }: { event: EventItem }) {
   const myGroups = api.group.list.useQuery(undefined, {
     enabled: event.isPrivate && event.canEdit,
   });
-  // Groups of others that are already in can still be taken out
+  // Only own groups can be added, but every group can be taken out
   const offeredGroups = [
-    ...(myGroups.data ?? []),
+    ...(myGroups.data?.filter(({ canEdit }) => canEdit) ?? []),
     ...shownGroups.filter(
-      ({ id }) => !myGroups.data?.some((group) => group.id === id),
+      ({ id }) =>
+        !myGroups.data?.some((group) => group.canEdit && group.id === id),
     ),
   ];
   const isBusy = [add, remove, addGroup, removeGroup].some(

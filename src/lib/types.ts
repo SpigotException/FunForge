@@ -11,7 +11,13 @@ export const eventInput = z.object({
 });
 
 /** What other users may see of an account, so never the email address */
-export type Person = { id: string; name: string; avatarUrl: string | null };
+export type Person = {
+  id: string;
+  name: string;
+  /** Tells people with the same name apart. It never changes, see personCode. */
+  code: string;
+  avatarUrl: string | null;
+};
 
 /** A person marked on an event or a photo */
 export type Tag = Person & { isMe: boolean; canRemove: boolean };

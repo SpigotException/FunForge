@@ -132,20 +132,17 @@ async function requireEditablePrivateEvent(id: string, viewer: CurrentUser) {
   if (!parent.isPrivate || !canEdit(parent, viewer)) throw new ForbiddenError();
 }
 
-/** Lets the members of one of the viewer's groups into a private event. */
+/**
+ * Lets the members of a group into a private event. It has to be the viewer's
+ * own, as the creator of a group can add more people to it at any time.
+ */
 export async function addEventGroup(
   eventId: string,
   groupId: string,
   viewer: CurrentUser,
 ) {
   await requireEditablePrivateEvent(eventId, viewer);
-  const [own] = await db()
-    .select({ id: group.id })
-    .from(group)
-    .where(
-      and(eq(group.id, groupId), inArray(group.id, groupIdsOf(viewer.id))),
-    );
-  if (!own) throw new NotFoundError();
+  await requireOwnGroup(groupId, viewer);
   await db()
     .insert(eventGroup)
     .values({ eventId, groupId })
