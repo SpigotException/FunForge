@@ -12,7 +12,14 @@ import {
 } from "~/lib/types";
 import { type CurrentUser } from "./auth";
 import { db } from "./db";
-import { event, eventTag, photo, user as userTable } from "./db/schema";
+import {
+  event,
+  eventGroup,
+  eventTag,
+  groupMember,
+  photo,
+  user as userTable,
+} from "./db/schema";
 import { deleteObjects, putObject, signedUrl } from "./r2";
 
 /** R2 is free up to 10 GB */
@@ -77,6 +84,14 @@ export const visibleTo = (user: CurrentUser) =>
         .select({ id: eventTag.eventId })
         .from(eventTag)
         .where(eq(eventTag.userId, user.id)),
+    ),
+    inArray(
+      event.id,
+      db()
+        .select({ id: eventGroup.eventId })
+        .from(eventGroup)
+        .innerJoin(groupMember, eq(eventGroup.groupId, groupMember.groupId))
+        .where(eq(groupMember.userId, user.id)),
     ),
   );
 

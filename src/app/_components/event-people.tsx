@@ -1,12 +1,18 @@
 "use client";
 
-import { LogOutIcon, UserPlusIcon } from "lucide-react";
+import { LogOutIcon, UserPlusIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "~/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { type EventItem } from "~/lib/types";
 import { api } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
@@ -29,11 +35,16 @@ export function EventPeople({ event }: { event: EventItem }) {
     onSettled: async () => {
       void utils.people.profile.invalidate();
       void utils.photo.details.invalidate();
-      await utils.people.tags.invalidate({ eventId });
+      await Promise.all([
+        utils.people.tags.invalidate({ eventId }),
+        utils.group.ofEvent.invalidate({ eventId }),
+      ]);
     },
   };
   const add = api.people.addTag.useMutation(options);
   const remove = api.people.removeTag.useMutation(options);
+  const addGroup = api.group.addToEvent.useMutation(options);
+  const removeGroup = api.group.removeFromEvent.useMutation(options);
   const leave = api.people.removeTag.useMutation({
     onError: options.onError,
     onSuccess: () => {
@@ -43,7 +54,32 @@ export function EventPeople({ event }: { event: EventItem }) {
   });
 
   const canAdd = event.canEdit || !event.isPrivate;
+  const eventGroups = api.group.ofEvent.useQuery(
+    { eventId },
+    { enabled: event.isPrivate },
+  );
+  const shownGroups = event.isPrivate ? (eventGroups.data ?? []) : [];
+  const myGroups = api.group.list.useQuery(undefined, {
+    enabled: event.isPrivate && event.canEdit,
+  });
+  // Groups of others that are already in can still be taken out
+  const offeredGroups = [
+    ...(myGroups.data ?? []),
+    ...shownGroups.filter(
+      ({ id }) => !myGroups.data?.some((group) => group.id === id),
+    ),
+  ];
+  const isBusy = [add, remove, addGroup, removeGroup].some(
+    ({ isPending }) => isPending,
+  );
+
   const me = tags.data?.find((person) => person.isMe);
+  // Whoever is in through a group would still see the event after leaving
+  const canLeave =
+    !canAdd &&
+    me &&
+    eventGroups.isSuccess &&
+    !shownGroups.some(({ members }) => members.some(({ id }) => id === me.id));
 
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -57,6 +93,30 @@ export function EventPeople({ event }: { event: EventItem }) {
           <span className="truncate">{person.name}</span>
         </Link>
       ))}
+      {shownGroups.map((group) => (
+        <DropdownMenu key={group.id}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              className="bg-muted hover:bg-accent h-10 max-w-full gap-2 rounded-full pr-4 pl-3"
+              aria-label={`Gruppe ${group.name}, Mitglieder ansehen`}
+            >
+              <UsersIcon />
+              <span className="truncate">{group.name}</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-80 w-60">
+            {group.members.map((person) => (
+              <DropdownMenuItem key={person.id} asChild className="h-11">
+                <Link href={`/u/${person.id}`}>
+                  <PersonAvatar person={person} className="size-8" />
+                  <span className="truncate">{person.name}</span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ))}
       {canAdd && (
         <Button
           variant="outline"
@@ -67,7 +127,7 @@ export function EventPeople({ event }: { event: EventItem }) {
           {event.isPrivate ? "Leute hinzufügen" : "Leute markieren"}
         </Button>
       )}
-      {!canAdd && me && (
+      {canLeave && (
         <Button
           variant="ghost"
           className="h-10 rounded-full px-4"
@@ -81,8 +141,23 @@ export function EventPeople({ event }: { event: EventItem }) {
         onOpenChange={setOpen}
         title={event.isPrivate ? "Leute hinzufügen" : "Leute markieren"}
         tags={tags.data}
+        groups={
+          event.isPrivate
+            ? {
+                all: offeredGroups,
+                added: shownGroups,
+                onToggle: (groupId, adding) => {
+                  if (isBusy) return;
+                  (adding ? addGroup : removeGroup).mutate({
+                    eventId,
+                    groupId,
+                  });
+                },
+              }
+            : undefined
+        }
         onToggle={(userId, adding) => {
-          if (add.isPending || remove.isPending) return;
+          if (isBusy) return;
           (adding ? add : remove).mutate({ eventId, userId });
         }}
       />

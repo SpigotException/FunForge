@@ -92,7 +92,7 @@ function EventForm({
           date: text("date"),
           location: text("location"),
           description: text("description"),
-          isPrivate: data.has("private"),
+          isPrivate: !data.has("public"),
         };
         if (event) update.mutate({ ...input, id: event.id });
         else create.mutate(input);
@@ -149,19 +149,17 @@ function EventForm({
       </div>
       <div className="flex items-center justify-between gap-4">
         <div className="grid gap-1">
-          <Label htmlFor={`${id}-private`}>Privates Event</Label>
-          <p
-            id={`${id}-private-hint`}
-            className="text-muted-foreground text-sm"
-          >
-            Nur du und die hinzugefügten Leute sehen es.
+          <Label htmlFor={`${id}-public`}>Öffentliches Event</Label>
+          <p id={`${id}-public-hint`} className="text-muted-foreground text-sm">
+            Alle mit Konto sehen es. Sonst nur du und die Leute und Gruppen, die
+            du hinzufügst.
           </p>
         </div>
         <Switch
-          id={`${id}-private`}
-          name="private"
-          aria-describedby={`${id}-private-hint`}
-          defaultChecked={event?.isPrivate}
+          id={`${id}-public`}
+          name="public"
+          aria-describedby={`${id}-public-hint`}
+          defaultChecked={event ? !event.isPrivate : false}
         />
       </div>
       <Button

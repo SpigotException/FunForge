@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOutIcon, UserIcon, UsersIcon } from "lucide-react";
+import { LogOutIcon, UserCogIcon, UserIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -52,10 +52,15 @@ export function UserMenu({ user }: { user: CurrentUser }) {
             <UserIcon /> Meine Seite
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild className="h-10">
+          <Link href="/groups">
+            <UsersIcon /> Gruppen
+          </Link>
+        </DropdownMenuItem>
         {user.isAdmin && (
           <DropdownMenuItem asChild className="h-10">
             <Link href="/admin">
-              <UsersIcon /> Nutzerverwaltung
+              <UserCogIcon /> Nutzerverwaltung
             </Link>
           </DropdownMenuItem>
         )}

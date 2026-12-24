@@ -1,5 +1,6 @@
 import { adminRouter } from "~/server/api/routers/admin";
 import { eventRouter } from "~/server/api/routers/event";
+import { groupRouter } from "~/server/api/routers/group";
 import { notificationRouter } from "~/server/api/routers/notification";
 import { peopleRouter } from "~/server/api/routers/people";
 import { photoRouter } from "~/server/api/routers/photo";
@@ -13,6 +14,7 @@ import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 export const appRouter = createTRPCRouter({
   admin: adminRouter,
   event: eventRouter,
+  group: groupRouter,
   notification: notificationRouter,
   people: peopleRouter,
   photo: photoRouter,

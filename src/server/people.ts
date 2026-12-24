@@ -7,15 +7,25 @@ import {
   eq,
   ilike,
   inArray,
+  notExists,
   or,
   type SQL,
+  type SQLWrapper,
   sql,
 } from "drizzle-orm";
 
 import { type Person, type Tag } from "~/lib/types";
 import { type CurrentUser } from "./auth";
 import { db } from "./db";
-import { event, eventTag, photo, photoTag, user } from "./db/schema";
+import {
+  event,
+  eventGroup,
+  eventTag,
+  groupMember,
+  photo,
+  photoTag,
+  user,
+} from "./db/schema";
 import {
   canEdit,
   findEvent,
@@ -64,6 +74,14 @@ const membersOf = (parent: typeof event.$inferSelect) =>
             .select({ id: eventTag.userId })
             .from(eventTag)
             .where(eq(eventTag.eventId, parent.id)),
+        ),
+        inArray(
+          user.id,
+          db()
+            .select({ id: groupMember.userId })
+            .from(groupMember)
+            .innerJoin(eventGroup, eq(eventGroup.groupId, groupMember.groupId))
+            .where(eq(eventGroup.eventId, parent.id)),
         ),
       )
     : undefined;
@@ -198,6 +216,59 @@ async function requirePerson(where: SQL | undefined) {
   if (!person) throw new NotFoundError();
 }
 
+type Transaction = Parameters<
+  Parameters<ReturnType<typeof db>["transaction"]>[0]
+>[0];
+
+/** Whoever is no longer in a private event is not on its photos either. */
+export async function dropLostPhotoTags(
+  tx: Transaction,
+  eventIds: string[] | SQLWrapper,
+) {
+  await tx.delete(photoTag).where(
+    inArray(
+      photoTag.photoId,
+      tx
+        .select({ id: photo.id })
+        .from(photo)
+        .innerJoin(event, eq(photo.eventId, event.id))
+        .where(
+          and(
+            inArray(event.id, eventIds),
+            event.isPrivate,
+            sql`${event.createdBy} is distinct from ${photoTag.userId}`,
+            notExists(
+              tx
+                .select({ id: eventTag.userId })
+                .from(eventTag)
+                .where(
+                  and(
+                    eq(eventTag.eventId, event.id),
+                    eq(eventTag.userId, photoTag.userId),
+                  ),
+                ),
+            ),
+            notExists(
+              tx
+                .select({ id: groupMember.userId })
+                .from(groupMember)
+                .innerJoin(
+                  eventGroup,
+                  eq(eventGroup.groupId, groupMember.groupId),
+                )
+                .where(
+                  and(
+                    eq(eventGroup.eventId, event.id),
+                    eq(groupMember.userId, photoTag.userId),
+                  ),
+                ),
+            ),
+          ),
+        ),
+    ),
+  );
+}
+
 /** Allowed for the marked person, whoever marked them and event editors */
 export async function removeTag(
   eventId: string,
@@ -215,23 +286,7 @@ export async function removeTag(
   }
   await db().transaction(async (tx) => {
     await tx.delete(eventTag).where(where);
-    // Whoever is no longer in a private event is not on its photos either
-    if (parent.isPrivate && parent.createdBy !== userId) {
-      await tx
-        .delete(photoTag)
-        .where(
-          and(
-            eq(photoTag.userId, userId),
-            inArray(
-              photoTag.photoId,
-              tx
-                .select({ id: photo.id })
-                .from(photo)
-                .where(eq(photo.eventId, eventId)),
-            ),
-          ),
-        );
-    }
+    await dropLostPhotoTags(tx, [eventId]);
   });
 }
 

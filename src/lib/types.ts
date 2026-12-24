@@ -6,7 +6,7 @@ export const eventInput = z.object({
   date: z.string().date(),
   location: z.string().trim().max(80),
   description: z.string().trim().max(500),
-  /** Only for its creator and the people added to it, not for admins */
+  /** Only for its creator and the people and groups added to it */
   isPrivate: z.boolean(),
 });
 
@@ -15,6 +15,23 @@ export type Person = { id: string; name: string; avatarUrl: string | null };
 
 /** A person marked on an event or a photo */
 export type Tag = Person & { isMe: boolean; canRemove: boolean };
+
+export const groupInput = z.object({
+  /** Left out for a new group */
+  id: z.string().max(100).optional(),
+  name: z.string().trim().min(1).max(80),
+  memberIds: z.array(z.string().max(100)).max(200),
+});
+
+export type GroupInput = z.infer<typeof groupInput>;
+
+export type Group = {
+  id: string;
+  name: string;
+  /** Only the creator */
+  canEdit: boolean;
+  members: Person[];
+};
 
 export const commentText = z.string().trim().min(1).max(500);
 

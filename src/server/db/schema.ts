@@ -96,8 +96,8 @@ export const event = pgTable("event", {
   date: date("date", { mode: "string" }).notNull(),
   location: text("location").notNull(),
   description: text("description").notNull(),
-  /** Only for its creator and the people marked on it, not for admins */
-  isPrivate: boolean("is_private").notNull().default(false),
+  /** Only for its creator, the people marked on it and its groups */
+  isPrivate: boolean("is_private").notNull().default(true),
   /** Empty once the account is deleted. Then only admins can change it. */
   createdBy: text("created_by").references(() => user.id, {
     onDelete: "set null",
@@ -147,6 +147,47 @@ export const eventTag = pgTable(
   (table) => [
     primaryKey({ columns: [table.eventId, table.userId] }),
     index("event_tag_user_id").on(table.userId),
+  ],
+);
+
+/** People who can be added to private events together */
+export const group = pgTable("group", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  /** Empty once the account is deleted. Then nobody can change the group. */
+  createdBy: text("created_by").references(() => user.id, {
+    onDelete: "set null",
+  }),
+  createdAt,
+});
+
+const groupId = () =>
+  text("group_id")
+    .notNull()
+    .references(() => group.id, { onDelete: "cascade" });
+
+/** The creator is always one of the members. */
+export const groupMember = pgTable(
+  "group_member",
+  { groupId: groupId(), userId: userId() },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_member_user_id").on(table.userId),
+  ],
+);
+
+/** Groups whose members may see a private event */
+export const eventGroup = pgTable(
+  "event_group",
+  {
+    eventId: text("event_id")
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    groupId: groupId(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.groupId] }),
+    index("event_group_group_id").on(table.groupId),
   ],
 );
 
