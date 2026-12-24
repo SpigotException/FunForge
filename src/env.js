@@ -18,6 +18,8 @@ export const env = createEnv({
     R2_ENDPOINT: z.string().url().optional(),
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
+    // Only for the NAS variant
+    IMAGES_DIR: z.string().default("/data/images"),
   },
 
   /**
@@ -43,6 +45,7 @@ export const env = createEnv({
     R2_ENDPOINT: process.env.R2_ENDPOINT,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    IMAGES_DIR: process.env.IMAGES_DIR,
     // NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
   },
   /**

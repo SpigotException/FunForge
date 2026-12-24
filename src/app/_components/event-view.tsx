@@ -20,6 +20,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { formatPhotoCount } from "~/lib/format";
 import { api } from "~/trpc/react";
+import { HAS_ACCOUNTS } from "~/variant/features";
 import { ConfirmDelete } from "./confirm-delete";
 import { EventDialog } from "./event-dialog";
 import { EventLayout, EventSkeleton } from "./event-layout";
@@ -98,7 +99,11 @@ export function EventView({ id }: { id: string }) {
         event={event.data}
         photos={photos}
         progress={progress}
-        onPick={setPicked}
+        onPick={(files) => {
+          // Without accounts there is no own page to choose
+          if (HAS_ACCOUNTS) setPicked(files);
+          else void upload(files, false);
+        }}
         onDeleted={(photoId) =>
           utils.event.photos.setData({ id }, (list) =>
             list?.filter((photo) => photo.id !== photoId),
@@ -113,7 +118,7 @@ export function EventView({ id }: { id: string }) {
             </Button>
             <div className="flex items-center gap-1">
               <SearchButton />
-              <NotificationBell />
+              {HAS_ACCOUNTS && <NotificationBell />}
               {event.data.canEdit && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -148,8 +153,12 @@ export function EventView({ id }: { id: string }) {
           </>
         }
       >
-        <EventPeople event={event.data} />
-        <ShareButton event={event.data} />
+        {HAS_ACCOUNTS && (
+          <>
+            <EventPeople event={event.data} />
+            <ShareButton event={event.data} />
+          </>
+        )}
       </EventLayout>
 
       <UploadDialog

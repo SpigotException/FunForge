@@ -6,9 +6,9 @@ import { admin } from "better-auth/plugins/admin";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 
 import { env } from "~/env";
-import { db } from "./db";
-import * as schema from "./db/schema";
-import { avatarUrl, deleteAvatarFile, personCode } from "./people";
+import { db } from "~/server/db";
+import * as schema from "~/server/db/schema";
+import { avatarUrl, deleteAvatarFile, personCode } from "~/server/people";
 
 const createAuth = () =>
   betterAuth({

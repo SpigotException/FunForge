@@ -18,6 +18,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { today } from "~/lib/format";
 import { type EventItem } from "~/lib/types";
 import { api } from "~/trpc/react";
+import { HAS_ACCOUNTS } from "~/variant/features";
 
 type Props = {
   open: boolean;
@@ -93,7 +94,8 @@ function EventForm({
           location: text("location"),
           description: text("description"),
           // A disabled switch is not part of the form data
-          isPrivate: !event?.mustStayPublic && !data.has("public"),
+          isPrivate:
+            HAS_ACCOUNTS && !event?.mustStayPublic && !data.has("public"),
         };
         if (event) update.mutate({ ...input, id: event.id });
         else create.mutate(input);
@@ -148,27 +150,33 @@ function EventForm({
           className="text-base sm:text-sm"
         />
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <div className="grid gap-1">
-          <Label htmlFor={`${id}-public`}>Öffentliches Event</Label>
-          <p id={`${id}-public-hint`} className="text-muted-foreground text-sm">
-            {event?.mustStayPublic
-              ? "Es hatte einen Link zum Teilen, deshalb können es nur Admins privat machen."
-              : "Alle mit Konto sehen es, und du kannst einen Link teilen. Sonst nur du und die Leute und Gruppen, die du hinzufügst."}
-            {event &&
-              !event.isPrivate &&
-              !event.mustStayPublic &&
-              " Stellst du es auf privat, bleiben nur Leute drin, die der Ersteller markiert hat."}
-          </p>
+      {HAS_ACCOUNTS && (
+        <div className="flex items-center justify-between gap-4">
+          <div className="grid gap-1">
+            <Label htmlFor={`${id}-public`}>Öffentliches Event</Label>
+            <p
+              id={`${id}-public-hint`}
+              className="text-muted-foreground text-sm"
+            >
+              {event?.mustStayPublic
+                ? "Es hatte einen Link zum Teilen, deshalb können es nur Admins privat machen."
+                : "Alle mit Konto sehen es, und du kannst einen Link teilen. Sonst nur du und die Leute und Gruppen, die du hinzufügst."}
+              {event &&
+                !event.isPrivate &&
+                !event.mustStayPublic &&
+                " Stellst du es auf privat, bleiben nur Leute drin, die der Ersteller markiert hat."}
+            </p>
+          </div>
+          <Switch
+            id={`${id}-public`}
+            name="public"
+            aria-describedby={`${id}-public-hint`}
+            defaultChecked={event ? !event.isPrivate : false}
+            disabled={event?.mustStayPublic}
+          />
         </div>
-        <Switch
-          id={`${id}-public`}
-          name="public"
-          aria-describedby={`${id}-public-hint`}
-          defaultChecked={event ? !event.isPrivate : false}
-          disabled={event?.mustStayPublic}
-        />
-      </div>
+      )}
+
       <Button
         type="submit"
         disabled={create.isPending || update.isPending}

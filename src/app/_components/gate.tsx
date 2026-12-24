@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 
-import { type CurrentUser, getCurrentUser, isConfigured } from "~/server/auth";
-import { AuthCard } from "./auth-card";
+import { type CurrentUser, getCurrentUser, isConfigured } from "~/variant/auth";
+import { AuthCard } from "~/variant/auth-card";
 import { SearchProvider } from "./search";
 
 /** Shows its children to signed-in users and the sign-in form to others. */

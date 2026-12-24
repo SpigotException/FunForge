@@ -3,7 +3,7 @@ import "server-only";
 import { and, count, desc, eq, max, ne, sql } from "drizzle-orm";
 
 import { type Notification } from "~/lib/types";
-import { type CurrentUser } from "./auth";
+import { type CurrentUser } from "~/variant/auth";
 import { db } from "./db";
 import {
   comment,

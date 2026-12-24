@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { authClient } from "~/lib/auth-client";
-import { type CurrentUser } from "~/server/auth";
+import { type CurrentUser } from "~/variant/auth";
 import { PersonAvatar } from "./person-avatar";
 
 export function UserMenu({ user }: { user: CurrentUser }) {

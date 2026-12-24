@@ -17,6 +17,7 @@ import { formatTime } from "~/lib/format";
 import { type PhotoDetails } from "~/lib/types";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
+import { HAS_ACCOUNTS } from "~/variant/features";
 import { PeoplePicker } from "./people-picker";
 import { PersonAvatar } from "./person-avatar";
 
@@ -102,18 +103,20 @@ export function PhotoSocial({
           />
           {dislikes ?? 0}
         </Button>
+        {HAS_ACCOUNTS && (
+          <Button
+            variant="ghost"
+            className={cn(barButton, "ml-auto")}
+            disabled={!details.data}
+            aria-label="Leute auf dem Bild markieren"
+            onClick={() => setTagging(true)}
+          >
+            <UserPlusIcon className="size-5" />
+          </Button>
+        )}
         <Button
           variant="ghost"
-          className={cn(barButton, "ml-auto")}
-          disabled={!details.data}
-          aria-label="Leute auf dem Bild markieren"
-          onClick={() => setTagging(true)}
-        >
-          <UserPlusIcon className="size-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          className={cn(barButton, "lg:hidden")}
+          className={cn(barButton, "lg:hidden", !HAS_ACCOUNTS && "ml-auto")}
           aria-label="Kommentare"
           aria-expanded={open}
           onClick={onToggle}
@@ -208,12 +211,16 @@ function Comment({
       <PersonAvatar person={comment.author} className="size-8" />
       <div className="min-w-0 flex-1 text-sm">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <Link
-            href={`/u/${comment.author.id}`}
-            className="font-medium wrap-anywhere hover:underline"
-          >
-            {comment.author.name}
-          </Link>
+          {HAS_ACCOUNTS ? (
+            <Link
+              href={`/u/${comment.author.id}`}
+              className="font-medium wrap-anywhere hover:underline"
+            >
+              {comment.author.name}
+            </Link>
+          ) : (
+            <span className="font-medium">{comment.author.name}</span>
+          )}
           <span className="text-xs text-white/60">
             {formatTime(comment.createdAt)}
           </span>

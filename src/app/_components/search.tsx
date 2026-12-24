@@ -14,8 +14,11 @@ import {
   CommandList,
 } from "~/components/ui/command";
 import { formatDay } from "~/lib/format";
+import { HAS_ACCOUNTS } from "~/variant/features";
 import { PersonAvatar } from "./person-avatar";
 import { useSearch } from "./use-search";
+
+const SUBJECT = HAS_ACCOUNTS ? "Nutzer oder Events" : "Events";
 
 const OpenSearch = createContext<() => void>(() => undefined);
 
@@ -47,7 +50,7 @@ export function SearchProvider({ children }: { children: React.ReactNode }) {
         open={open}
         onOpenChange={setOpen}
         title="Suche"
-        description="Nutzer und Events suchen"
+        description={`${SUBJECT} suchen`}
       >
         <Results onDone={() => setOpen(false)} />
       </CommandDialog>
@@ -73,7 +76,8 @@ export function SearchButton() {
 function Results({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const { text, setText, result } = useSearch();
-  const { people = [], events = [] } = result.data ?? {};
+  const { events = [] } = result.data ?? {};
+  const people = HAS_ACCOUNTS ? (result.data?.people ?? []) : [];
   const go = (path: string) => {
     onDone();
     router.push(path);
@@ -84,7 +88,7 @@ function Results({ onDone }: { onDone: () => void }) {
       <CommandInput
         value={text}
         onValueChange={setText}
-        placeholder="Nutzer oder Events suchen"
+        placeholder={`${SUBJECT} suchen`}
       />
       <CommandList>
         {result.isError && <Hint>Die Suche hat nicht geklappt.</Hint>}

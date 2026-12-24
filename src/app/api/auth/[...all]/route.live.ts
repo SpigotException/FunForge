@@ -1,4 +1,4 @@
-import { getAuth, isConfigured } from "~/server/auth";
+import { getAuth, isConfigured } from "~/variants/live/auth";
 
 const handler = (request: Request) =>
   isConfigured()

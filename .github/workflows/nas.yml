@@ -1,0 +1,30 @@
+name: NAS-Paket
+
+# Started by hand. The NAS fetches the image itself, the live site is not touched.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/spigotexception/funforge-nas
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build --target nas --build-arg VARIANT=nas -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+      - name: Smoke test
+        run: |
+          docker compose -f deploy/nas/compose.yaml up -d --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8000/ | grep -q "Event erstellen"
+      - name: Publish image
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push --all-tags "$IMAGE"

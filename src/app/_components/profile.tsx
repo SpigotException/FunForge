@@ -10,7 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { compressImage } from "~/lib/compress-image";
 import { type Photo } from "~/lib/types";
-import { type CurrentUser } from "~/server/auth";
+import { type CurrentUser } from "~/variant/auth";
 import { api } from "~/trpc/react";
 import { EventCard } from "./event-card";
 import { PersonAvatar } from "./person-avatar";

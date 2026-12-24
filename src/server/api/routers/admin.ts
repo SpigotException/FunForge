@@ -4,7 +4,8 @@ import { adminProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { db } from "~/server/db";
 import { event, photo, user } from "~/server/db/schema";
 import { avatarUrl } from "~/server/people";
-import { STORAGE_LIMIT, usedStorage } from "~/server/events";
+import { usedStorage } from "~/server/events";
+import { STORAGE_LIMIT } from "~/variant/storage";
 
 /** Changes to accounts go through Better Auth's own admin endpoints. */
 export const adminRouter = createTRPCRouter({

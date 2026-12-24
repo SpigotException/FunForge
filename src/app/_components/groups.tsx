@@ -24,7 +24,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { type Group, type Person } from "~/lib/types";
-import { type CurrentUser } from "~/server/auth";
+import { type CurrentUser } from "~/variant/auth";
 import { api } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
 import { NotificationBell } from "./notifications";

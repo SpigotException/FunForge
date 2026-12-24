@@ -6,8 +6,9 @@ import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { type CurrentUser } from "~/server/auth";
+import { type CurrentUser } from "~/variant/auth";
 import { api } from "~/trpc/react";
+import { HAS_ACCOUNTS } from "~/variant/features";
 import { EventCard } from "./event-card";
 import { EventDialog } from "./event-dialog";
 import { NotificationBell } from "./notifications";
@@ -28,14 +29,14 @@ export function EventList({ user }: { user: CurrentUser }) {
         </span>
         <div className="flex items-center gap-1">
           <SearchButton />
-          <NotificationBell />
+          {HAS_ACCOUNTS && <NotificationBell />}
           <Button
             className="mx-2 hidden h-10 px-4 sm:inline-flex"
             onClick={() => setCreating(true)}
           >
             <PlusIcon /> Event erstellen
           </Button>
-          <UserMenu user={user} />
+          {HAS_ACCOUNTS && <UserMenu user={user} />}
         </div>
       </header>
 

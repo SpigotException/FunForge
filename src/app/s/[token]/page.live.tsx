@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { SharedEventView } from "~/app/_components/shared-event-view";
-import { getCurrentUser, isConfigured } from "~/server/auth";
+import { getCurrentUser, isConfigured } from "~/variant/auth";
 import { findSharedEvent } from "~/server/share";
 
 export const metadata: Metadata = {

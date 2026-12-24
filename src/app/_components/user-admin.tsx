@@ -35,7 +35,7 @@ import {
 } from "~/components/ui/table";
 import { authClient, authMessage } from "~/lib/auth-client";
 import { formatBytes, formatPhotoCount } from "~/lib/format";
-import { type CurrentUser } from "~/server/auth";
+import { type CurrentUser } from "~/variant/auth";
 import { api, type RouterOutputs } from "~/trpc/react";
 import { ConfirmDelete } from "./confirm-delete";
 import { PersonAvatar } from "./person-avatar";

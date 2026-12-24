@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, eq, ne } from "drizzle-orm";
 
 import { type PhotoDetails } from "~/lib/types";
-import { type CurrentUser } from "./auth";
+import { type CurrentUser } from "~/variant/auth";
 import { db } from "./db";
 import { comment, reaction, user } from "./db/schema";
 import { findPhoto, ForbiddenError, newId } from "./events";

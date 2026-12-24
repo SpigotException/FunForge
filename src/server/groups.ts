@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
 
 import { type Group, type GroupInput } from "~/lib/types";
-import { type CurrentUser } from "./auth";
+import { type CurrentUser } from "~/variant/auth";
 import { db } from "./db";
 import { eventGroup, group, groupMember, user } from "./db/schema";
 import {

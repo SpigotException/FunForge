@@ -1,7 +1,7 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { getCurrentUser } from "~/server/auth";
+import { getCurrentUser } from "~/variant/auth";
 import { setAvatar } from "~/server/people";
 import {
   fail,

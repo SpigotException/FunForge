@@ -10,7 +10,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
-import { getCurrentUser } from "~/server/auth";
+import { getCurrentUser } from "~/variant/auth";
 import { ForbiddenError, NotFoundError } from "~/server/events";
 
 /**

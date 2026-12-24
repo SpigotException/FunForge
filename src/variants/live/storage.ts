@@ -4,6 +4,9 @@ import { AwsClient } from "aws4fetch";
 
 import { env } from "~/env";
 
+/** R2 is free up to 10 GB */
+export const STORAGE_LIMIT = 9_900_000_000;
+
 const LINK_WINDOW_MS = 30 * 60 * 1000;
 
 let cached: { client: AwsClient; base: string } | undefined;

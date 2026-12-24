@@ -10,7 +10,7 @@ import {
   type EventSummary,
   type Photo,
 } from "~/lib/types";
-import { type CurrentUser } from "./auth";
+import { type CurrentUser } from "~/variant/auth";
 import { db } from "./db";
 import {
   event,
@@ -21,10 +21,13 @@ import {
   user as userTable,
 } from "./db/schema";
 import { dropLostPhotoTags } from "./people";
-import { deleteObjects, putObject, signedUrl } from "./r2";
+import {
+  deleteObjects,
+  putObject,
+  signedUrl,
+  STORAGE_LIMIT,
+} from "~/variant/storage";
 
-/** R2 is free up to 10 GB */
-export const STORAGE_LIMIT = 9_900_000_000;
 const COVER_COUNT = 3;
 
 export class StorageFullError extends Error {}

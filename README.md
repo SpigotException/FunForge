@@ -93,12 +93,15 @@ src/
 │   └── _components/  Bausteine der Oberfläche
 ├── components/ui/    shadcn/ui
 ├── lib/              Verkleinern der Bilder, Formate, Typen
-├── server/           Zugriffsregeln, Anmeldung, R2
+├── server/           Zugriffsregeln
 │   ├── api/          tRPC
 │   └── db/           Datenbankschema
+├── variants/         Unterschiede der beiden Versionen
+│   ├── live/         Anmeldung mit Zitadel, Bilder in R2
+│   └── nas/          Ein Profil für alle, Bilder auf dem NAS
 └── trpc/             tRPC im Browser und auf dem Server
 drizzle/              Migrationen
-deploy/               Skripte für den Server
+deploy/               Skripte für den Server, Projektdatei für das NAS
 ```
 
 </details>
@@ -211,3 +214,18 @@ sudo docker exec db psql -U funforge funforge -c "update \"user\" set role = 'ad
 Änderungen an Dateien in `deploy/` kommen nicht automatisch auf den Server, sie müssen dort von Hand installiert werden.
 
 </details>
+
+## Auf einem NAS
+
+Aus demselben Code entsteht eine zweite Version für das Heimnetz. Sie hat keine Anmeldung, alle nutzen das Profil „Familie“. Datenbank und Bilder liegen auf dem NAS, mit der Live-Seite teilt sie nichts.
+
+> [!WARNING]
+> Jeder im Heimnetz sieht alles und kann alles löschen. Gib den Port nicht im Router frei.
+
+Welche Version gebaut wird, bestimmt `VARIANT` (`live` oder `nas`). Nur der passende Ordner aus `src/variants/` landet im Paket, im Code heißt er `~/variant`. Seiten mit der Endung `.live.tsx` oder `.nas.ts` gibt es nur in dieser Version.
+
+1. Auf GitHub unter **Actions** den Workflow [`NAS-Paket`](.github/workflows/nas.yml) starten. Er baut das Image für x86 und legt es unter **Packages** ab. Beim ersten Mal muss das Paket dort auf öffentlich gestellt werden.
+2. Auf dem NAS in Docker ein Projekt mit dem Inhalt von [`deploy/nas/compose.yaml`](deploy/nas/compose.yaml) erstellen und starten.
+3. `http://<IP des NAS>:8000` öffnen.
+
+Für eine neue Version den Workflow noch einmal starten und das Projekt mit dem neuesten Image neu bereitstellen. Die Ordner `bilder` und `datenbank` neben der Projektdatei bleiben dabei erhalten.

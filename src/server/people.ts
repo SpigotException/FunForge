@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm";
 
 import { type Person, type Tag } from "~/lib/types";
-import { type CurrentUser } from "./auth";
+import { type CurrentUser } from "~/variant/auth";
 import { db } from "./db";
 import {
   event,
@@ -40,7 +40,7 @@ import {
   requireStorage,
   visibleTo,
 } from "./events";
-import { deleteObjects, putObject, signedUrl } from "./r2";
+import { deleteObjects, putObject, signedUrl } from "~/variant/storage";
 
 const SEARCH_LIMIT = 8;
 

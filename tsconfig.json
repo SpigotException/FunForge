@@ -27,6 +27,7 @@
     /* Path Aliases */
     "baseUrl": ".",
     "paths": {
+      "~/variant/*": ["./src/variants/live/*"],
       "~/*": ["./src/*"]
     }
   },
