@@ -1,5 +1,5 @@
 # FunForge for the home network, see "Auf einem NAS" in the README.
-# The folders "bilder" and "datenbank" are created next to this file.
+# The folders "bilder", "datenbank" and "zertifikat" are created next to this file.
 name: funforge
 
 services:
@@ -15,6 +15,21 @@ services:
       DATABASE_URL: postgres://funforge:funforge@db:5432/funforge
     volumes:
       - ./bilder:/data/images
+
+  # https://<DOMAIN> without a port. The domain points to the NAS at DuckDNS.
+  web:
+    image: ghcr.io/spigotexception/funforge-nas-web:latest
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: name.duckdns.org
+      DUCKDNS_TOKEN: token
+    volumes:
+      - ./zertifikat:/data
 
   # Has no port, so only the app can reach it
   db:

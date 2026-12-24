@@ -14,13 +14,16 @@ jobs:
     timeout-minutes: 15
     env:
       IMAGE: ghcr.io/spigotexception/funforge-nas
+      WEB_IMAGE: ghcr.io/spigotexception/funforge-nas-web
     steps:
       - uses: actions/checkout@v7
       - name: Build image
         run: docker build --target nas --build-arg VARIANT=nas -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+      - name: Build web server image
+        run: docker build -t "$WEB_IMAGE:latest" deploy/nas/caddy
       - name: Smoke test
         run: |
-          docker compose -f deploy/nas/compose.yaml up -d --wait --wait-timeout 90
+          docker compose -f deploy/nas/compose.yaml up -d --wait --wait-timeout 90 app db
           curl -fsS http://127.0.0.1:8000/ | grep -q "Event erstellen"
       - name: Publish image
         env:
@@ -28,3 +31,4 @@ jobs:
         run: |
           printf '%s' "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push --all-tags "$IMAGE"
+          docker push "$WEB_IMAGE:latest"

@@ -225,7 +225,9 @@ Aus demselben Code entsteht eine zweite Version für das Heimnetz. Sie hat keine
 Welche Version gebaut wird, bestimmt `VARIANT` (`live` oder `nas`). Nur der passende Ordner aus `src/variants/` landet im Paket, im Code heißt er `~/variant`. Seiten mit der Endung `.live.tsx` oder `.nas.ts` gibt es nur in dieser Version.
 
 1. Auf GitHub unter **Actions** den Workflow [`NAS-Paket`](.github/workflows/nas.yml) starten. Er baut das Image für x86 und legt es unter **Packages** ab. Beim ersten Mal muss das Paket dort auf öffentlich gestellt werden.
-2. Auf dem NAS in Docker ein Projekt mit dem Inhalt von [`deploy/nas/compose.yaml`](deploy/nas/compose.yaml) erstellen und starten.
-3. `http://<IP des NAS>:8000` öffnen.
+2. Bei [DuckDNS](https://www.duckdns.org) einen Namen anlegen und dort die IP des NAS im Heimnetz eintragen. Er funktioniert dann nur im Heimnetz.
+3. Auf dem NAS die Umleitung der Ports 80 und 443 abschalten, damit FunForge sie nutzen kann.
+4. In Docker ein Projekt mit dem Inhalt von [`deploy/nas/compose.yaml`](deploy/nas/compose.yaml) erstellen, `DOMAIN` und `DUCKDNS_TOKEN` eintragen und starten.
+5. `https://<name>.duckdns.org` öffnen. Ohne Domain geht auch `http://<IP des NAS>:8000`.
 
-Für eine neue Version den Workflow noch einmal starten und das Projekt mit dem neuesten Image neu bereitstellen. Die Ordner `bilder` und `datenbank` neben der Projektdatei bleiben dabei erhalten.
+Für eine neue Version den Workflow noch einmal starten und das Projekt mit dem neuesten Image neu bereitstellen. Die Ordner `bilder`, `datenbank` und `zertifikat` neben der Projektdatei bleiben dabei erhalten.

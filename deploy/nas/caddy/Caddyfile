@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	tls {
+		dns duckdns {$DUCKDNS_TOKEN}
+		resolvers 1.1.1.1 8.8.8.8
+	}
+	# The app only answers to names of the home network
+	reverse_proxy app:8000 {
+		header_up Host localhost
+	}
+}
