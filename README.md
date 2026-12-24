@@ -71,7 +71,7 @@ flowchart LR
 
 1. Das Gerät verkleinert es auf höchstens 2048 Pixel Kantenlänge und erzeugt eine Vorschau mit bis zu 480 Pixeln. Das Format ist WebP, oder JPEG, wenn der Browser kein WebP erzeugen kann.
 2. Die App prüft Zugriff, Größe und freien Speicher und legt beide Dateien in einem privaten Bucket bei Cloudflare R2 ab.
-3. Der Browser lädt Bilder direkt von R2, über signierte Links, die nach höchstens 24 Stunden ablaufen.
+3. Der Browser lädt Bilder direkt von R2, über signierte Links, die nach höchstens einer Stunde ablaufen.
 
 Bei 9,9 GB belegtem Speicher nimmt die App keine Bilder mehr an. Uploads ohne Konto sind zusätzlich auf 2 GB pro Event begrenzt.
 
@@ -189,7 +189,7 @@ Die Skripte laufen einmalig als root im Ordner `deploy/`, in dieser Reihenfolge:
 
 Ergänze danach die Werte für Zitadel und R2 in `/etc/t3-web.env`, ohne Anführungszeichen. Sie gelten ab der nächsten Veröffentlichung.
 
-Adresse und Server stehen fest in `deploy/Caddyfile`, `deploy/setup-db.sh`, `deploy/known_hosts` und im Workflow. Passe sie für einen anderen Server an.
+Die Domain steht fest in `deploy/Caddyfile`, `deploy/setup-db.sh`, `deploy/known_hosts` und im Workflow, `deploy/known_hosts` enthält dazu den Host-Schlüssel des Servers. Passe beides für einen anderen Server an.
 
 </details>
 
