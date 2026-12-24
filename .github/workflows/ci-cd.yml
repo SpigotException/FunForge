@@ -62,7 +62,7 @@ jobs:
           # The key is limited on the server to deploy/deploy-t3-web, which reads the image from stdin.
           ssh -i key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts \
-            deploy@138.2.134.204 < image.tar.gz
+            deploy@funforge.duckdns.org < image.tar.gz
       - name: Remove key
         if: always()
         run: rm -f key
