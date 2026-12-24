@@ -1,49 +1,213 @@
-# Create T3 App
+<p align="center">
+  <img src="docs/banner.svg" alt="FunForge: Events mit Freunden und alle Bilder dazu" width="100%">
+</p>
 
-This is a [T3 Stack](https://create.t3.gg/) project bootstrapped with `create-t3-app`.
+<p align="center">
+  <a href="https://funforge.duckdns.org"><b>Website öffnen</b></a> ·
+  <a href="#funktionen">Funktionen</a> ·
+  <a href="#aufbau">Aufbau</a> ·
+  <a href="#lokal-starten">Lokal starten</a> ·
+  <a href="#veröffentlichen">Veröffentlichen</a>
+</p>
 
-## What's next? How do I make an app with this?
+<p align="center">
+  <img alt="Next.js 15" src="https://img.shields.io/badge/Next.js-15-09120e?logo=nextdotjs&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-09120e?logo=react">
+  <img alt="TypeScript 5" src="https://img.shields.io/badge/TypeScript-5-09120e?logo=typescript">
+  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-09120e?logo=tailwindcss">
+  <img alt="PostgreSQL 18" src="https://img.shields.io/badge/PostgreSQL-18-09120e?logo=postgresql&logoColor=white">
+</p>
 
-We try to keep this project as simple as possible, so you can start with just the scaffolding we set up for you, and add additional things later when they become necessary.
+FunForge sammelt die Bilder eines Events an einem Ort. Du legst ein Event an, holst deine Freunde dazu, und alle laden ihre Bilder vom Handy oder Computer hoch.
 
-If you are not familiar with the different technologies used in this project, please refer to the respective docs. If you still are in the wind, please join our [Discord](https://t3.gg/discord) and ask for help.
+## Funktionen
 
-- [Next.js](https://nextjs.org)
-- [NextAuth.js](https://next-auth.js.org)
-- [Prisma](https://prisma.io)
-- [Drizzle](https://orm.drizzle.team)
-- [Tailwind CSS](https://tailwindcss.com)
-- [tRPC](https://trpc.io)
+| Funktion | Was sie kann |
+| --- | --- |
+| 📸 **Bildergalerie** | Quadratisches Raster mit Großansicht, am Handy zum Wischen, am Computer mit Pfeiltasten |
+| 🪶 **Kleine Uploads** | Das Gerät verkleinert Bilder vor dem Hochladen und entfernt Metadaten wie den Standort |
+| 🔒 **Private Events** | Neue Events sind privat, bis du sie öffentlich machst |
+| 👥 **Gruppen** | Einmal anlegen und zusammen zu privaten Events hinzufügen |
+| 🔗 **Link zum Teilen** | Gäste sehen ein öffentliches Event und laden Bilder hoch, ganz ohne Konto |
+| 💬 **Reaktionen** | Kommentare, Likes und Dislikes zu jedem Bild |
+| 🏷️ **Markierungen** | Personen auf Events und einzelnen Bildern markieren |
+| 🙂 **Eigene Seite** | Profilbild, ausgewählte eigene Bilder, Markierungen und Events, auf denen man markiert ist |
+| 🔔 **Mitteilungen** | Neue Kommentare, Likes und Markierungen auf einen Blick |
+| 🔍 **Suche** | Personen und Events finden, überall mit <kbd>Cmd</kbd>/<kbd>Strg</kbd> + <kbd>K</kbd> |
+| 🛠️ **Nutzerverwaltung** | Admins vergeben Rechte, sperren oder löschen Konten und sehen den belegten Speicher |
 
-## Learn More
+Die Oberfläche ist auf Deutsch und folgt dem hellen oder dunklen Design des Geräts.
 
-To learn more about the [T3 Stack](https://create.t3.gg/), take a look at the following resources:
+### Wer sieht was?
 
-- [Documentation](https://create.t3.gg/)
-- [Learn the T3 Stack](https://create.t3.gg/en/faq#what-learning-resources-are-currently-available) — Check out these awesome tutorials
+| Event | Sichtbar für |
+| --- | --- |
+| **Privat** | Ersteller, hinzugefügte Personen und Mitglieder hinzugefügter Gruppen |
+| **Öffentlich** | Alle mit Konto |
+| **Öffentlich mit Link** | Zusätzlich alle, die den Link haben |
 
-You can check out the [create-t3-app GitHub repository](https://github.com/t3-oss/create-t3-app) — your feedback and contributions are welcome!
+- Auch Admins sehen ein privates Event in der App nur, wenn sie dazugehören.
+- Gäste sehen über den Link keine Namen, Kommentare oder Likes.
+- Hatte ein öffentliches Event einmal einen Link, können nur noch Admins das Event und seine Bilder löschen. Das gilt auch, wenn der Link wieder abgeschaltet ist.
 
-## How do I deploy this?
+## Aufbau
 
-Follow our deployment guides for [Vercel](https://create.t3.gg/en/deployment/vercel), [Netlify](https://create.t3.gg/en/deployment/netlify) and [Docker](https://create.t3.gg/en/deployment/docker) for more information.
+```mermaid
+flowchart LR
+    G["Handy oder Computer<br/>verkleinert die Bilder"]
+    Z["Zitadel Cloud<br/>Anmeldung"]
+    R[("Cloudflare R2<br/>private Bilder")]
+    subgraph S["Server"]
+        C["Caddy<br/>HTTPS"] --> A["FunForge<br/>Next.js"]
+        A --> P[("Postgres<br/>Konten und Events")]
+    end
+    G --> C
+    G -- "anmelden" --> Z
+    A -- "speichert Bilder" --> R
+    R -- "lädt Bilder über signierte Links" --> G
+```
 
-## Deployment
+**Der Weg eines Bildes**
 
-Every push to `main` is linted and built into a Docker image by GitHub Actions (`.github/workflows/ci-cd.yml`) and then sent to the server over SSH, without a registry. The app runs as the container `t3-web`. Caddy serves it at https://funforge.duckdns.org and port 8000 is only open on the server itself. If a new image does not answer, the server switches back to the previous one.
+1. Das Gerät verkleinert es auf höchstens 2048 Pixel Kantenlänge und erzeugt eine Vorschau mit bis zu 480 Pixeln. Das Format ist WebP, oder JPEG, wenn der Browser kein WebP erzeugen kann.
+2. Die App prüft Zugriff, Größe und freien Speicher und legt beide Dateien in einem privaten Bucket bei Cloudflare R2 ab.
+3. Der Browser lädt Bilder direkt von R2, über signierte Links, die nach höchstens 24 Stunden ablaufen.
 
-- `deploy/setup-server.sh` prepares a new server once. `deploy/setup-https.sh` then sets up Caddy (`deploy/Caddyfile`).
-- The repository secret `DEPLOY_SSH_KEY` holds the private deploy key. That key can only run `deploy/deploy-t3-web`.
-- Logs: `sudo docker logs t3-web` on the server.
-- Users and events are in Postgres, which runs as the container `db` (`deploy/setup-db.sh`). Only the images are in a private Cloudflare R2 bucket.
-- The app reads its settings from `/etc/t3-web.env` on the server (format in `.env.example`, no quotes around values) and only shows a notice until they are set. Changes there take effect with the next deployment.
-- Database changes: edit `src/server/db/schema.ts`, run `bunx drizzle-kit generate` and commit the new file in `drizzle/`. The app applies it when it starts.
-- After changing files in `deploy/`, install them on the server by hand.
+Bei 9,9 GB belegtem Speicher nimmt die App keine Bilder mehr an. Uploads ohne Konto sind zusätzlich auf 2 GB pro Event begrenzt.
 
-- Sign-in and sign-up run on Zitadel Cloud, which holds the passwords. `ZITADEL_ISSUER` and `ZITADEL_CLIENT_ID` come from the application there (see `.env.example`).
+| Bereich | Technik |
+| --- | --- |
+| Oberfläche | [Next.js](https://nextjs.org), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com), [shadcn/ui](https://ui.shadcn.com) |
+| API | [tRPC](https://trpc.io), [Zod](https://zod.dev) |
+| Datenbank | [PostgreSQL](https://www.postgresql.org), [Drizzle](https://orm.drizzle.team) |
+| Anmeldung | [Better Auth](https://www.better-auth.com) mit [Zitadel Cloud](https://zitadel.com) |
+| Bilder | [Cloudflare R2](https://developers.cloudflare.com/r2/) |
+| Betrieb | [Docker](https://www.docker.com), [Caddy](https://caddyserver.com), [GitHub Actions](https://docs.github.com/actions) |
 
-The first admin is set on the server, every further one on the page `/admin`:
+<details>
+<summary><b>Ordner im Überblick</b></summary>
+
+```text
+src/
+├── app/              Seiten und Upload-Routen
+│   └── _components/  Bausteine der Oberfläche
+├── components/ui/    shadcn/ui
+├── lib/              Verkleinern der Bilder, Formate, Typen
+├── server/           Zugriffsregeln, Anmeldung, R2
+│   ├── api/          tRPC
+│   └── db/           Datenbankschema
+└── trpc/             tRPC im Browser und auf dem Server
+drizzle/              Migrationen
+deploy/               Skripte für den Server
+```
+
+</details>
+
+## Lokal starten
+
+Du brauchst [Node.js](https://nodejs.org) 24, [Bun](https://bun.sh), Docker, einen R2-Bucket und eine Zitadel-Instanz.
+
+> [!WARNING]
+> Nimm zum Entwickeln einen eigenen Bucket. Beim Löschen in der App verschwinden die Bilder auch dort.
+
+**1. Abhängigkeiten installieren und Einstellungen anlegen**
+
+```bash
+bun install
+cp .env.example .env
+```
+
+**2. Datenbank starten**
+
+```bash
+docker run -d --name funforge-dev-db -p 127.0.0.1:5434:5432 \
+  -e POSTGRES_USER=funforge -e POSTGRES_PASSWORD=funforge postgres:18-alpine
+```
+
+**3. `.env` ausfüllen**
+
+| Variable | Wert |
+| --- | --- |
+| `DATABASE_URL` | `postgres://funforge:funforge@localhost:5434/funforge` |
+| `BETTER_AUTH_SECRET` | Ausgabe von `openssl rand -hex 32` |
+| `BETTER_AUTH_URL` | `http://localhost:3000` |
+| `ZITADEL_ISSUER` | Adresse deiner Zitadel-Instanz |
+| `ZITADEL_CLIENT_ID` | Client-ID der Web-Anwendung in Zitadel |
+| `R2_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com/<bucket>` |
+| `R2_ACCESS_KEY_ID` | Zugriffsschlüssel, nur für diesen Bucket |
+| `R2_SECRET_ACCESS_KEY` | Geheimnis zu diesem Schlüssel |
+
+Die Anwendung in Zitadel nutzt PKCE und läuft lokal im Entwicklungsmodus, weil die Adresse kein HTTPS hat. Trage dort ein:
+
+- Redirect-URI: `http://localhost:3000/api/auth/callback/zitadel`
+- Post-Logout-URI: `http://localhost:3000/`
+
+**4. Starten**
+
+```bash
+bun run dev
+```
+
+FunForge läuft dann auf <http://localhost:3000>. Die Tabellen legt die App beim Start selbst an. Solange Einstellungen fehlen, zeigt sie nur einen Hinweis.
+
+<details>
+<summary><b>Weitere Befehle</b></summary>
+
+| Befehl | Zweck |
+| --- | --- |
+| `bun run check` | Linter und Typprüfung |
+| `bun run format:write` | Code formatieren |
+| `bun run build` | Produktionsversion bauen |
+| `bunx drizzle-kit generate` | Migration nach einer Änderung an `src/server/db/schema.ts` erzeugen |
+
+Neue Dateien in `drizzle/` gehören mit in den Commit. Die App spielt sie beim nächsten Start ein.
+
+</details>
+
+## Veröffentlichen
+
+> [!IMPORTANT]
+> Jeder Push auf `main` geht automatisch live.
+
+```mermaid
+flowchart LR
+    A["Push auf main"] --> B["Linter"] --> C["Docker-Image<br/>bauen und testen"] --> D["Per SSH<br/>zum Server"] --> E{"Antwortet<br/>die App?"}
+    E -- ja --> F["Live"]
+    E -- nein --> G["Vorherige Version<br/>startet wieder"]
+```
+
+Der [Workflow](.github/workflows/ci-cd.yml) braucht das Repository-Secret `DEPLOY_SSH_KEY`. Dieser Schlüssel darf auf dem Server nur [`deploy-t3-web`](deploy/deploy-t3-web) ausführen.
+
+<details>
+<summary><b>Neuen Server einrichten</b></summary>
+
+Die Skripte laufen einmalig als root im Ordner `deploy/`, in dieser Reihenfolge:
+
+1. `setup-server.sh <öffentlicher-Schlüssel>` installiert Docker und richtet den Zugang für GitHub Actions ein.
+2. `setup-https.sh` startet Caddy, das sich um das HTTPS-Zertifikat kümmert.
+3. `setup-db.sh` startet Postgres und schreibt die Datenbank- und Better-Auth-Werte nach `/etc/t3-web.env`.
+
+Ergänze danach die Werte für Zitadel und R2 in `/etc/t3-web.env`, ohne Anführungszeichen. Sie gelten ab der nächsten Veröffentlichung.
+
+Adresse und Server stehen fest in `deploy/Caddyfile`, `deploy/setup-db.sh`, `deploy/known_hosts` und im Workflow. Passe sie für einen anderen Server an.
+
+</details>
+
+<details>
+<summary><b>Betrieb</b></summary>
+
+Logs ansehen:
+
+```bash
+sudo docker logs t3-web
+```
+
+Den ersten Admin festlegen, nachdem sich die Person einmal angemeldet hat. Alle weiteren ernennt er auf der Seite `/admin`.
 
 ```bash
 sudo docker exec db psql -U funforge funforge -c "update \"user\" set role = 'admin' where email = 'name@example.com'"
 ```
+
+Änderungen an Dateien in `deploy/` kommen nicht automatisch auf den Server, sie müssen dort von Hand installiert werden.
+
+</details>
