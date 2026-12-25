@@ -12,9 +12,14 @@ export type Point = { lat: number; lng: number };
 export type Pin = Point & {
   id: string;
   title: string;
-  /** Shown when the pin is tapped */
-  links?: { text: string; onOpen: () => void }[];
+  /** One for each event at this spot */
+  colors: string[];
+  imageUrl?: string;
 };
+
+/** Neighbouring numbers get very different colors */
+export const eventColor = (number: number) =>
+  `oklch(0.66 0.2 ${((number - 1) * 137.5 + 25) % 360})`;
 
 type Loaded = {
   L: typeof Leaflet;
@@ -24,50 +29,69 @@ type Loaded = {
 
 const GERMANY: [number, number] = [51.2, 10.4];
 
-const PIN =
-  '<svg viewBox="0 0 24 32" width="30" height="40"><path d="M12 1C5.9 1 1 5.9 1 12c0 8 11 19 11 19s11-11 11-19C23 5.9 18.1 1 12 1Z" fill="var(--primary)" stroke="var(--primary-foreground)" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="var(--primary-foreground)"/></svg>';
+const MAP_PIN =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" class="size-7"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
 
-/** Built from elements and not from HTML, since names are free text */
-function popup({ title, links = [] }: Pin) {
-  const box = document.createElement("div");
-  box.className = "grid gap-1 font-sans text-sm";
-  const heading = document.createElement("strong");
-  heading.textContent = title;
-  box.append(heading);
-  for (const { text, onOpen } of links) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "cursor-pointer py-1.5 text-left underline";
-    button.textContent = text;
-    button.addEventListener("click", onOpen);
-    box.append(button);
+/** A photo in a frame with the color of its event, like in photo apps */
+function markerElement({ colors, imageUrl }: Pin) {
+  const share = 100 / colors.length;
+  const frame = document.createElement("div");
+  frame.className =
+    "relative size-14 rounded-2xl p-1 shadow-lg transition-transform hover:scale-110";
+  frame.style.background =
+    colors.length === 1
+      ? colors[0]!
+      : `conic-gradient(${colors
+          .map((color, i) => `${color} ${i * share}% ${(i + 1) * share}%`)
+          .join(", ")})`;
+  const tip = document.createElement("div");
+  tip.className =
+    "absolute -bottom-1 left-1/2 size-3 -translate-x-1/2 rotate-45";
+  // The lower middle of the frame, where the tip continues it
+  tip.style.background = colors[Math.floor(colors.length / 2)]!;
+  frame.append(tip);
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "";
+    image.className =
+      "relative size-full! rounded-xl border-2 border-white object-cover";
+    frame.append(image);
+  } else {
+    const empty = document.createElement("div");
+    empty.className = "relative flex size-full items-center justify-center";
+    empty.innerHTML = MAP_PIN;
+    frame.append(empty);
   }
-  return box;
+  return frame;
 }
 
 /** Map by OpenStreetMap. The device loads it from the internet. */
 export function PlaceMap({
   pins,
-  focusId,
+  selectedId,
   view,
-  onPick,
+  onTap,
+  onSelect,
   className,
 }: {
   pins: Pin[];
-  /** Opens this pin at the start instead of showing all of them */
-  focusId?: string;
+  /** This pin stays visible next to the window */
+  selectedId?: string;
   /** Moves the map there whenever it changes */
   view?: Point;
-  onPick?: (point: Point) => void;
+  /** A tap beside the pins */
+  onTap: (point: Point) => void;
+  onSelect?: (id: string) => void;
   className?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState<Loaded>();
   const [failed, setFailed] = useState(false);
   const fitted = useRef(false);
-  const pick = useRef(onPick);
+  const latest = useRef({ onTap, onSelect, selectedId });
   useEffect(() => {
-    pick.current = onPick;
+    latest.current = { onTap, onSelect, selectedId };
   });
 
   useEffect(() => {
@@ -85,11 +109,10 @@ export function PlaceMap({
             '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
         }).addTo(map);
         map.on("click", ({ latlng }) => {
-          if (!pick.current) return;
-          // The picked pin must not make the map zoom
+          // A picked pin must not make the map zoom
           fitted.current = true;
           const { lat, lng } = latlng.wrap();
-          pick.current({ lat, lng });
+          latest.current.onTap({ lat, lng });
         });
         const resize = new ResizeObserver(() => map.invalidateSize());
         resize.observe(container.current);
@@ -111,29 +134,50 @@ export function PlaceMap({
     if (!loaded) return;
     const { L, map, pins: layer } = loaded;
     layer.clearLayers();
-    const icon = L.divIcon({
-      html: PIN,
-      className: "",
-      iconSize: [30, 40],
-      iconAnchor: [15, 40],
-      popupAnchor: [0, -36],
-    });
-    const markers = pins.map((pin) => {
-      const marker = L.marker(pin, { icon, title: pin.title, alt: pin.title });
-      if (pin.links) marker.bindPopup(popup(pin));
-      return marker.addTo(layer);
-    });
-    // Only once, so that the map does not jump away while somebody uses it
-    if (fitted.current || pins.length === 0) return;
-    fitted.current = true;
-    const index = pins.findIndex(({ id }) => id === focusId);
-    if (index >= 0) {
-      map.setView(pins[index]!, 14);
-      markers[index]!.openPopup();
-    } else {
-      map.fitBounds(L.latLngBounds(pins), { padding: [50, 50], maxZoom: 13 });
+    for (const pin of pins) {
+      const marker = L.marker(pin, {
+        icon: L.divIcon({
+          html: markerElement(pin),
+          className: "",
+          iconSize: [56, 56],
+          iconAnchor: [28, 62],
+        }),
+        title: pin.title,
+        alt: pin.title,
+        riseOnHover: true,
+      });
+      const select = () => latest.current.onSelect?.(pin.id);
+      marker.on("click", select);
+      marker.on("keydown", ({ originalEvent }) => {
+        if (originalEvent.key === "Enter") select();
+      });
+      marker.addTo(layer);
     }
-  }, [loaded, pins, focusId]);
+    const selected = pins.find(({ id }) => id === latest.current.selectedId);
+    // Only once, so that the map does not jump away while somebody uses it
+    if (!fitted.current && pins.length > 0) {
+      fitted.current = true;
+      if (selected) map.setView(selected, 14);
+      else {
+        map.fitBounds(L.latLngBounds(pins), {
+          paddingTopLeft: [50, 80],
+          paddingBottomRight: [50, 50],
+          maxZoom: 13,
+        });
+      }
+    }
+  }, [loaded, pins]);
+
+  useEffect(() => {
+    const selected = pins.find(({ id }) => id === selectedId);
+    if (!loaded || !selected) return;
+    const { x, y } = loaded.map.getSize();
+    // Room for the window: below on phones, on the right on bigger screens
+    loaded.map.panInside(selected, {
+      paddingTopLeft: [40, 80],
+      paddingBottomRight: x < 640 ? [40, y * 0.6] : [400, 40],
+    });
+  }, [loaded, pins, selectedId]);
 
   useEffect(() => {
     if (loaded && view) loaded.map.setView(view, 15);
@@ -146,10 +190,7 @@ export function PlaceMap({
         ref={container}
         role="region"
         aria-label="Karte"
-        className={cn(
-          "size-full",
-          onPick && "[&.leaflet-grab]:cursor-crosshair",
-        )}
+        className="size-full"
       />
       {failed && (
         <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm">

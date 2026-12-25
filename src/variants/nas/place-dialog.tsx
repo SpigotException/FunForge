@@ -15,11 +15,10 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { nasApi } from "./api";
-import { PlaceMap, type Point } from "./map";
+import { type Pin, PlaceMap, type Point } from "./map";
 import { type FoundPlace, searchPlaces } from "./search-places";
 
-type Place = Point & { id: string; name: string };
-type Props = { eventId: string; places: Place[] };
+type Props = { eventId: string; places: Pin[] };
 
 export function PlaceDialog({
   open,
@@ -66,13 +65,18 @@ function PlaceForm({
 
   const pins = useMemo(
     () => [
-      ...places.map(({ id, name, lat, lng }) => ({
-        id,
-        title: name,
-        lat,
-        lng,
-      })),
-      ...(point ? [{ id: "new", title: "Neuer Ort", ...point }] : []),
+      ...places,
+      ...(point
+        ? [
+            {
+              id: "new",
+              title: "Neuer Ort",
+              // Dark in both designs, since the symbol on it is white
+              colors: ["oklch(0.22 0.025 165)"],
+              ...point,
+            },
+          ]
+        : []),
     ],
     [places, point],
   );
@@ -150,8 +154,8 @@ function PlaceForm({
       <PlaceMap
         pins={pins}
         view={view}
-        onPick={setPoint}
-        className="h-64 rounded-xl sm:h-80"
+        onTap={setPoint}
+        className="h-64 rounded-xl sm:h-80 [&_.leaflet-grab]:cursor-crosshair"
       />
 
       <form

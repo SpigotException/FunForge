@@ -2,7 +2,7 @@
 
 import { MapIcon, MapPinIcon, MapPinPlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "~/components/ui/button";
@@ -14,6 +14,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { type EventItem } from "~/lib/types";
 import { nasApi } from "./api";
+import { eventColor } from "./map";
 import { PlaceDialog } from "./place-dialog";
 
 /** The places of an event, with a way to add and remove them */
@@ -25,7 +26,22 @@ export function EventPlaces({ event }: { event: EventItem }) {
     onError: () => toast.error("Der Ort konnte nicht entfernt werden."),
     onSettled: () => utils.place.list.invalidate(),
   });
-  const own = places.data?.filter(({ eventId }) => eventId === event.id) ?? [];
+  const own = useMemo(
+    () => places.data?.filter(({ eventId }) => eventId === event.id) ?? [],
+    [places.data, event.id],
+  );
+  const pins = useMemo(
+    () =>
+      own.map(({ id, name, lat, lng, eventNumber, photos }) => ({
+        id,
+        title: name,
+        lat,
+        lng,
+        colors: [eventColor(eventNumber)],
+        imageUrl: photos[0]?.thumbUrl,
+      })),
+    [own],
+  );
 
   return (
     <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -73,7 +89,7 @@ export function EventPlaces({ event }: { event: EventItem }) {
         open={adding}
         onOpenChange={setAdding}
         eventId={event.id}
-        places={own}
+        places={pins}
       />
     </div>
   );
