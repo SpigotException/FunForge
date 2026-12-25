@@ -6,6 +6,7 @@ import { peopleRouter } from "~/server/api/routers/people";
 import { photoRouter } from "~/server/api/routers/photo";
 import { shareRouter } from "~/server/api/routers/share";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
+import { variantRouters } from "~/variant/routers";
 
 /**
  * This is the primary router for your server.
@@ -20,6 +21,7 @@ export const appRouter = createTRPCRouter({
   people: peopleRouter,
   photo: photoRouter,
   share: shareRouter,
+  ...variantRouters,
 });
 
 // export type definition of API

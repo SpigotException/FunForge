@@ -9,6 +9,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { type CurrentUser } from "~/variant/auth";
 import { api } from "~/trpc/react";
 import { HAS_ACCOUNTS } from "~/variant/features";
+import { HeaderSlot } from "~/variant/slots";
 import { EventCard } from "./event-card";
 import { EventDialog } from "./event-dialog";
 import { NotificationBell } from "./notifications";
@@ -28,6 +29,7 @@ export function EventList({ user }: { user: CurrentUser }) {
           FunForge
         </span>
         <div className="flex items-center gap-1">
+          <HeaderSlot />
           <SearchButton />
           {HAS_ACCOUNTS && <NotificationBell />}
           <Button

@@ -24,7 +24,12 @@ const config = {
     tsconfigPath: variant === "nas" ? "tsconfig.nas.json" : "tsconfig.json",
   },
   // Read by src/instrumentation.ts at startup
-  outputFileTracingIncludes: { "/*": ["./drizzle/**/*"] },
+  outputFileTracingIncludes: {
+    "/*": [
+      "./drizzle/**/*",
+      ...(variant === "nas" ? ["./src/variants/nas/drizzle/**/*"] : []),
+    ],
+  },
 };
 
 export default config;

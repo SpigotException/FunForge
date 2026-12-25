@@ -21,6 +21,7 @@ import {
 import { formatPhotoCount } from "~/lib/format";
 import { api } from "~/trpc/react";
 import { HAS_ACCOUNTS } from "~/variant/features";
+import { EventSlot } from "~/variant/slots";
 import { ConfirmDelete } from "./confirm-delete";
 import { EventDialog } from "./event-dialog";
 import { EventLayout, EventSkeleton } from "./event-layout";
@@ -159,6 +160,7 @@ export function EventView({ id }: { id: string }) {
             <ShareButton event={event.data} />
           </>
         )}
+        <EventSlot event={event.data} />
       </EventLayout>
 
       <UploadDialog

@@ -98,7 +98,7 @@ src/
 │   └── db/           Datenbankschema
 ├── variants/         Unterschiede der beiden Versionen
 │   ├── live/         Anmeldung mit Zitadel, Bilder in R2
-│   └── nas/          Ein Profil für alle, Bilder auf dem NAS
+│   └── nas/          Ein Profil für alle, Bilder auf dem NAS, Karte mit Orten
 └── trpc/             tRPC im Browser und auf dem Server
 drizzle/              Migrationen
 deploy/               Skripte für den Server, Projektdatei für das NAS
@@ -222,7 +222,11 @@ Aus demselben Code entsteht eine zweite Version für das Heimnetz. Sie hat keine
 > [!WARNING]
 > Jeder im Heimnetz sieht alles und kann alles löschen. Gib den Port nicht im Router frei.
 
-Welche Version gebaut wird, bestimmt `VARIANT` (`live` oder `nas`). Nur der passende Ordner aus `src/variants/` landet im Paket, im Code heißt er `~/variant`. Seiten mit der Endung `.live.tsx` oder `.nas.ts` gibt es nur in dieser Version.
+Welche Version gebaut wird, bestimmt `VARIANT` (`live` oder `nas`). Nur der passende Ordner aus `src/variants/` landet im Paket, im Code heißt er `~/variant`. Seiten mit der Endung `.live.tsx`, `.nas.tsx` oder `.nas.ts` gibt es nur in dieser Version.
+
+Alles außerhalb von `src/variants/` ist der gemeinsame Kern. Was nur eine Version können soll, gehört in ihren Ordner und wird dort eingehängt: Oberfläche in `slots.tsx`, API in `routers.ts`. Eigene Tabellen des NAS stehen in `src/variants/nas/schema.ts`, Migrationen dafür erzeugt `bunx drizzle-kit generate --config drizzle.nas.config.ts`.
+
+Nur in der NAS-Version gibt es die Karte: Jedes Event kann einen oder mehrere Orte haben, und die Karte zeigt die Orte aller Events. Das Gerät lädt die Karte von [OpenStreetMap](https://www.openstreetmap.org) und sucht Orte über [Photon](https://photon.komoot.io), dafür braucht es Internet. Die Orte selbst liegen nur auf dem NAS.
 
 1. Auf GitHub unter **Actions** den Workflow [`NAS-Paket`](.github/workflows/nas.yml) starten. Er baut das Image für x86 und legt es unter **Packages** ab. Beim ersten Mal muss das Paket dort auf öffentlich gestellt werden.
 2. Bei [DuckDNS](https://www.duckdns.org) einen Namen anlegen und dort die IP des NAS im Heimnetz eintragen. Er funktioniert dann nur im Heimnetz.
