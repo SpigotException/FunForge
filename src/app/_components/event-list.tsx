@@ -6,9 +6,10 @@ import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { type EventSummary } from "~/lib/types";
 import { type CurrentUser } from "~/variant/auth";
 import { api } from "~/trpc/react";
-import { HAS_ACCOUNTS } from "~/variant/features";
+import { GROUP_EVENTS_BY_YEAR, HAS_ACCOUNTS } from "~/variant/features";
 import { HeaderSlot } from "~/variant/slots";
 import { EventCard } from "./event-card";
 import { EventDialog } from "./event-dialog";
@@ -74,13 +75,23 @@ export function EventList({ user }: { user: CurrentUser }) {
           </div>
         )}
 
-        <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {events.data?.map((event) => (
-            <li key={event.id}>
-              <EventCard event={event} />
-            </li>
-          ))}
-        </ul>
+        {GROUP_EVENTS_BY_YEAR ? (
+          <div className="flex flex-col gap-12">
+            {groupByYear(events.data ?? []).map(([year, items]) => (
+              <section key={year} aria-labelledby={`year-${year}`}>
+                <h2
+                  id={`year-${year}`}
+                  className="font-heading pb-4 text-2xl font-extrabold tracking-tight sm:text-3xl"
+                >
+                  {year}
+                </h2>
+                <EventGrid events={items} />
+              </section>
+            ))}
+          </div>
+        ) : (
+          <EventGrid events={events.data ?? []} />
+        )}
       </main>
 
       {!isEmpty && (
@@ -101,4 +112,26 @@ export function EventList({ user }: { user: CurrentUser }) {
       />
     </div>
   );
+}
+
+function EventGrid({ events }: { events: EventSummary[] }) {
+  return (
+    <ul className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+      {events.map((event) => (
+        <li key={event.id}>
+          <EventCard event={event} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Keeps the order of the list, which is newest first */
+function groupByYear(events: EventSummary[]) {
+  const years = new Map<string, EventSummary[]>();
+  for (const event of events) {
+    const year = event.date.slice(0, 4);
+    years.set(year, [...(years.get(year) ?? []), event]);
+  }
+  return [...years];
 }
